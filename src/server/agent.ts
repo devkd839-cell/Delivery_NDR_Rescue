@@ -48,59 +48,64 @@ function buildOpener(ndr: NdrEvent, lang: Language, brandCfg: BrandConfig): stri
   const name = firstName(ndr.customer.name);
   const item = itemSummary(ndr);
   const amt = `₹${ndr.cod_amount}`;
-  const greetingPrefix = brandCfg.tone === 'formal' ? '' : '';
-  void greetingPrefix;
+  const isFormal = brandCfg.tone === 'formal';
+  const isCrisp = brandCfg.tone === 'crisp';
 
   if (lang === 'hi') {
+    const hiGreet = isFormal ? `नमस्ते ${name} जी,` : isCrisp ? `${name},` : `नमस्ते ${name}!`;
+    const hiClose = isCrisp ? 'कृपया नीचे जवाब दें।' : 'जैसे ही आप बताएँगे, मैं तुरंत अपडेट कर दूँगा।';
     switch (ndr.reason_code) {
       case 'ADDRESS_ISSUE':
-        return `नमस्ते ${name}, Dellivery की ओर से ${ndr.brand} के ${item} (${ndr.awb}) का डिलीवरी प्रयास अधूरा रह गया क्योंकि पता अधूरा/गलत था। कृपया अपना मकान नंबर, पास का लैंडमार्क और 6 अंकों का पिनकोड भेज दें।`;
+        return `${hiGreet} Dellivery की ओर से ${ndr.brand} के ${item} (${ndr.awb}) की डिलीवरी नहीं हो पाई क्योंकि पता अधूरा या थोड़ा स्पष्ट नहीं था। कृपया अपना मकान नंबर, पास का लैंडमार्क और 6 अंकों का पिनकोड भेज दें—${hiClose}`;
       case 'COD_NOT_READY':
-        return `नमस्ते ${name}, ${ndr.brand} से आपका ${item} (${amt} COD) डिलीवर नहीं हो पाया क्योंकि नकद उपलब्ध नहीं था। क्या आप ऑनलाइन (UPI/कार्ड) भुगतान लिंक चाहते हैं या किसी और समय फिर से डिलीवरी करवाना चाहेंगे?`;
+        return `${hiGreet} ${ndr.brand} से आपका ${item} (${amt} COD) आज डिलीवर नहीं हो पाया क्योंकि नकद तैयार नहीं था। क्या मैं ऑनलाइन (UPI/कार्ड) भुगतान लिंक भेज दूँ, या किसी और सुविधाजनक समय पर फिर से भिजवाएँ?`;
       case 'CUSTOMER_REFUSED':
-        return `नमस्ते ${name}, हमारे कूरियर पार्टनर ने ${ndr.brand} के ${item} (${ndr.awb}) के लिए मना/ऑर्डर न होने की जानकारी दी है। क्या आप इसे किसी और दिन लेना चाहेंगे या वापस (रिटर्न/RTO) करने की पुष्टि करते हैं?`;
+        return `${hiGreet} हमारे डिलीवरी पार्टनर ने ${ndr.brand} के ${item} (${ndr.awb}) के लिए मना/ऑर्डर न होने की जानकारी दी है। क्या हम इसे किसी और दिन फिर से भेजें या वापस (रिटर्न/RTO) करने की पुष्टि करें?`;
       case 'FUTURE_DELIVERY_REQUESTED':
-        return `नमस्ते ${name}, आपके अनुरोध पर ${ndr.brand} के ${item} (${ndr.awb}) की डिलीवरी आगे बढ़ाई जानी है। अगले 3 दिनों में (रविवार छोड़कर) कौन-सा दिन और समय (सुबह/दोपहर/शाम) आपके लिए ठीक रहेगा?`;
+        return `${hiGreet} आपके अनुरोध पर ${ndr.brand} के ${item} (${ndr.awb}) की डिलीवरी आगे बढ़ानी है। अगले 3 दिनों में (रविवार छोड़कर) कौन-सा दिन और समय (सुबह/दोपहर/शाम) आपके लिए सबसे ठीक रहेगा?`;
       default:
-        return `नमस्ते ${name}, Dellivery से ${ndr.brand} के ${item} (${ndr.awb}) की डिलीवरी कोशिश आज पूरी नहीं हो पाई (फ़ोन/दरवाज़े पर संपर्क नहीं हो सका)। अगले 3 दिनों में (रविवार छोड़कर) कौन-सा दिन और समय (सुबह/दोपहर/शाम) ठीक रहेगा?`;
+        return `${hiGreet} Dellivery से ${ndr.brand} के ${item} (${ndr.awb}) की डिलीवरी कोशिश आज पूरी नहीं हो सकी (फ़ोन/दरवाज़े पर संपर्क नहीं हुआ)। अगले 3 दिनों में (रविवार छोड़कर) कौन-सा दिन और समय (सुबह/दोपहर/शाम) ठीक रहेगा?`;
     }
   }
 
   if (lang === 'ta') {
+    const taGreet = isFormal ? `வணக்கம் ${name},` : isCrisp ? `${name},` : `வணக்கம் ${name}!`;
     switch (ndr.reason_code) {
       case 'ADDRESS_ISSUE':
-        return `வணக்கம் ${name}, ${ndr.brand} (${item}, ${ndr.awb}) டெலிவரி முகவரி முழுமையாக இல்லாததால் முடியவில்லை. தயவுசெய்து வீட்டு எண், அருகிலுள்ள அடையாளம் (landmark) மற்றும் 6 இலக்க பின்கோடை அனுப்பவும்.`;
+        return `${taGreet} ${ndr.brand} (${item}, ${ndr.awb}) டெலிவரி முகவரி முழுமையாக இல்லாததால் முடியவில்லை. தயவுசெய்து வீட்டு எண், அருகிலுள்ள அடையாளம் (landmark) மற்றும் 6 இலக்க பின்கோடை அனுப்பவும் — உடனே அப்டேட் செய்கிறோம்.`;
       case 'COD_NOT_READY':
-        return `வணக்கம் ${name}, ${ndr.brand} (${item}, ${amt} COD) பணம் தயாராக இல்லாததால் டெலிவரி செய்ய முடியவில்லை. ஆன்லைன் (UPI) கட்டண இணைப்பை அனுப்பவா அல்லது வேறு நேரத்தில் மீண்டும் டெலிவரி செய்யவா?`;
+        return `${taGreet} ${ndr.brand} (${item}, ${amt} COD) பணம் தயாராக இல்லாததால் டெலிவரி செய்ய முடியவில்லை. ஆன்லைன் (UPI) கட்டண இணைப்பை அனுப்பவா அல்லது வேறு வசதியான நேரத்தில் மீண்டும் டெலிவரி செய்யவா?`;
       case 'CUSTOMER_REFUSED':
-        return `வணக்கம் ${name}, ${ndr.brand} (${item}, ${ndr.awb}) ஆர்டர் வேண்டாம் / ஆர்டர் செய்யவில்லை என பதிவு செய்யப்பட்டுள்ளது. மீண்டும் டெலிவரி வேண்டுமா அல்லது திருப்பி அனுப்பவா (RTO)?`;
+        return `${taGreet} ${ndr.brand} (${item}, ${ndr.awb}) ஆர்டர் வேண்டாம் / ஆர்டர் செய்யவில்லை என பதிவு செய்யப்பட்டுள்ளது. மீண்டும் டெலிவரி வேண்டுமா அல்லது திருப்பி அனுப்பவா (RTO)?`;
       case 'FUTURE_DELIVERY_REQUESTED':
-        return `வணக்கம் ${name}, ${ndr.brand} (${item}, ${ndr.awb}) ஆர்டருக்கு அடுத்த 3 நாட்களில் (ஞாயிறு தவிர) எந்த நாள் மற்றும் நேரம் (காலை/மதியம்/மாலை) வசதியாக இருக்கும்?`;
+        return `${taGreet} ${ndr.brand} (${item}, ${ndr.awb}) ஆர்டருக்கு அடுத்த 3 நாட்களில் (ஞாயிறு தவிர) எந்த நாள் மற்றும் நேரம் (காலை/மதியம்/மாலை) வசதியாக இருக்கும்?`;
       default:
-        return `வணக்கம் ${name}, ${ndr.brand} (${item}, ${ndr.awb}) டெலிவரி செய்ய தொடர்பு கொள்ள முடியவில்லை. அடுத்த 3 நாட்களில் (ஞாயிறு தவிர) எந்த நாள் மற்றும் நேரம் (காலை/மதியம்/மாலை) உங்களுக்கு வசதியாக இருக்கும்?`;
+        return `${taGreet} ${ndr.brand} (${item}, ${ndr.awb}) டெலிவரி செய்ய இன்று தொடர்பு கொள்ள முடியவில்லை. அடுத்த 3 நாட்களில் (ஞாயிறு தவிர) எந்த நாள் மற்றும் நேரம் (காலை/மதியம்/மாலை) உங்களுக்கு வசதியாக இருக்கும்?`;
     }
   }
 
   if (lang === 'hinglish') {
+    const hgGreet = isFormal ? `Namaste ${name},` : isCrisp ? `Hi ${name} —` : `Hi ${name}!`;
     switch (ndr.reason_code) {
       case 'ADDRESS_ISSUE':
-        return `Hi ${name}, ${ndr.brand} ka ${item} (${ndr.awb}) deliver nahi ho paaya kyunki address incomplete/galat tha. Please apna house number, nearby landmark aur 6-digit pincode share kar dein.`;
+        return `${hgGreet} ${ndr.brand} ka ${item} (${ndr.awb}) deliver nahi ho paaya kyunki address thoda incomplete tha. Please apna house number, nearby landmark aur 6-digit pincode share kar dein — main turant update kar dunga.`;
       case 'COD_NOT_READY':
-        return `Hi ${name}, ${ndr.brand} ka ${item} (${amt} COD) deliver nahi ho paaya kyunki cash ready nahi tha. Kya aapko online (UPI/card) payment link chahiye, ya next convenient slot mein re-attempt karein?`;
+        return `${hgGreet} ${ndr.brand} ka ${item} (${amt} COD) deliver nahi ho paaya kyunki cash ready nahi tha. Kya aapko online (UPI/card) payment link bhej doon, ya next convenient slot mein re-attempt karein?`;
       case 'CUSTOMER_REFUSED':
-        return `Hi ${name}, courier partner ne ${ndr.brand} ke ${item} (${ndr.awb}) ko refused / not ordered mark kiya hai. Kya aap delivery dubara chahte hain ya cancel/RTO confirm karein?`;
+        return `${hgGreet} courier partner ne ${ndr.brand} ke ${item} (${ndr.awb}) ko refused / not ordered mark kiya hai. Koi baat nahi — bas bata dein, delivery dubara chahte hain ya cancel/RTO confirm karein?`;
       case 'FUTURE_DELIVERY_REQUESTED':
-        return `Hi ${name}, ${ndr.brand} ke ${item} (${ndr.awb}) ki delivery reschedule karni hai. Agle 3 din mein (Sunday chhodkar) kaunsa din aur slot (subah/dopahar/shaam) theek rahega?`;
+        return `${hgGreet} ${ndr.brand} ke ${item} (${ndr.awb}) ki delivery reschedule karni hai. Agle 3 din mein (Sunday chhodkar) kaunsa din aur slot (subah/dopahar/shaam) convenient rahega?`;
       default:
-        return `Hi ${name}, ${ndr.brand} ka ${item} (${ndr.awb}) aaj deliver nahi ho paaya kyunki aap reachable nahi the. Agle 3 din mein (Sunday chhodkar) kaunsa din aur slot (subah/dopahar/shaam) convenient rahega?`;
+        return `${hgGreet} ${ndr.brand} ka ${item} (${ndr.awb}) aaj deliver nahi ho paaya kyunki aapse contact nahi ho saka. Agle 3 din mein (Sunday chhodkar) kaunsa din aur slot (subah/dopahar/shaam) theek rahega?`;
     }
   }
 
-  // English (default) — subtle tone variation per brand config
-  const polite = brandCfg.tone === 'formal' ? `Hello ${name},` : `Hi ${name}!`;
+  // English (default) — tone adapts naturally per brand config
+  const polite = isFormal ? `Hello ${name},` : isCrisp ? `${name} —` : `Hi ${name}!`;
+  const wrap = isCrisp ? '' : ' Happy to sort this out quickly.';
   switch (ndr.reason_code) {
     case 'ADDRESS_ISSUE':
-      return `${polite} Dellivery couldn't deliver your ${ndr.brand} order (${item}, ${ndr.awb}) due to an address issue (${ndr.courier_remark}). Could you share the complete house number, a nearby landmark, and the 6-digit pincode?`;
+      return `${polite} Dellivery couldn't deliver your ${ndr.brand} order (${item}, ${ndr.awb}) due to an address issue (${ndr.courier_remark}). Could you share the complete house number, a nearby landmark, and the 6-digit pincode?${wrap}`;
     case 'COD_NOT_READY':
       return `${polite} Your ${ndr.brand} order (${item}, ${amt} COD, ${ndr.awb}) couldn't be delivered because cash wasn't ready. Would you like an online (UPI) payment link instead, or should we retry on a convenient slot?`;
     case 'CUSTOMER_REFUSED':
@@ -113,16 +118,17 @@ function buildOpener(ndr: NdrEvent, lang: Language, brandCfg: BrandConfig): stri
 }
 
 export function buildReminderMessage(conv: ConversationState): string {
+  const name = firstName(conv.ndr_payload.customer.name);
   const item = itemSummary(conv.ndr_payload);
   switch (conv.language) {
     case 'hi':
-      return `रिमाइंडर: ${conv.brand} के आपके ${item} (${conv.awb}) की डिलीवरी के लिए कृपया अपना पसंदीदा समय या सही पता बता दें, ताकि हम इसे रिटर्न (RTO) होने से बचा सकें। कोई जवाब न मिलने पर हमारी टीम आपको संपर्क करेगी।`;
+      return `छोटा-सा रिमाइंडर ${name} जी: ${conv.brand} के आपके ${item} (${conv.awb}) को रिटर्न (RTO) होने से बचाने के लिए बस अपना पसंदीदा समय या सही पता भेज दें। कोई जवाब न मिलने पर हमारी टीम आपको कॉल करेगी।`;
     case 'hinglish':
-      return `Reminder: ${conv.brand} ke aapke ${item} (${conv.awb}) ko return (RTO) hone se bachane ke liye please preferred slot ya updated address reply kar dein. Reply na aane par hamari ops team follow up karegi.`;
+      return `Quick reminder ${name}! ${conv.brand} ke aapke ${item} (${conv.awb}) ko return (RTO) hone se bachane ke liye bas preferred slot ya updated address reply kar dein. Reply na aane par hamari desk team aapse follow up karegi.`;
     case 'ta':
-      return `நினைவூட்டல்: உங்கள் ${conv.brand} ஆர்டர் (${item}, ${conv.awb}) திருப்பி அனுப்பப்படாமல் இருக்க, விருப்பமான நேரம் அல்லது சரியான முகவரியை அனுப்பவும். பதில் இல்லையெனில் எங்கள் குழு தொடர்பு கொள்ளும்.`;
+      return `சிறிய நினைவூட்டல் ${name}: உங்கள் ${conv.brand} ஆர்டர் (${item}, ${conv.awb}) திருப்பி அனுப்பப்படாமல் இருக்க, விருப்பமான நேரம் அல்லது சரியான முகவரியை அனுப்பவும். பதில் இல்லையெனில் எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.`;
     default:
-      return `Quick reminder about your ${conv.brand} order (${item}, ${conv.awb}). Please reply with your preferred delivery slot or updated details so we can avoid a return (RTO). If we don't hear back, our ops desk will follow up.`;
+      return `Quick nudge, ${name} — just checking in on your ${conv.brand} order (${item}, ${conv.awb}). Reply with a preferred slot or updated address so we can avoid a return (RTO). If we don't hear back, a teammate from our ops desk will follow up.`;
   }
 }
 
@@ -221,7 +227,7 @@ function parseAddressDetails(text: string): ParsedAddress {
     .trim();
 
   // Only accept line1 if it looks like an actual street/house fragment (not just "Sorry, 411021 hai")
-  if (cleaned.length >= 6 && !/^(?:sorry|मன்னிக்கவும்|மன்னிக்கவும்|माफ़)/i.test(cleaned)) {
+  if (cleaned.length >= 6 && !/^(?:sorry|மன்னிக்கவும்|माफ़)/i.test(cleaned)) {
     result.line1 = cleaned;
   }
 

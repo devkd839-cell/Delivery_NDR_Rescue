@@ -44,26 +44,19 @@ export function maskPii(
     }
   }
 
-  if (PHONE_REGEX.test(masked)) {
-    masked = masked.replace(PHONE_REGEX, '[PHONE]');
-    redactions.push('phone');
-  }
-  if (EMAIL_REGEX.test(masked)) {
-    masked = masked.replace(EMAIL_REGEX, '[EMAIL]');
-    redactions.push('email');
-  }
-  if (ADDRESS_HOUSE_REGEX.test(masked)) {
-    masked = masked.replace(ADDRESS_HOUSE_REGEX, '[ADDRESS]');
-    redactions.push('address');
-  }
-  if (ALPHA_UNIT_REGEX.test(masked)) {
-    masked = masked.replace(ALPHA_UNIT_REGEX, '[ADDRESS]');
-    redactions.push('address');
-  }
-  if (GENERIC_PINCODE_REGEX.test(masked)) {
-    masked = masked.replace(GENERIC_PINCODE_REGEX, '[PINCODE]');
-    redactions.push('pincode');
-  }
+  const applyReplace = (re: RegExp, token: string, tag: string) => {
+    const next = masked.replace(re, token);
+    if (next !== masked) {
+      masked = next;
+      redactions.push(tag);
+    }
+  };
+
+  applyReplace(PHONE_REGEX, '[PHONE]', 'phone');
+  applyReplace(EMAIL_REGEX, '[EMAIL]', 'email');
+  applyReplace(ADDRESS_HOUSE_REGEX, '[ADDRESS]', 'address');
+  applyReplace(ALPHA_UNIT_REGEX, '[ADDRESS]', 'address');
+  applyReplace(GENERIC_PINCODE_REGEX, '[PINCODE]', 'pincode');
 
   return { masked, redactions: Array.from(new Set(redactions)) };
 }
@@ -91,13 +84,13 @@ export function hasForbiddenPromise(reply: string): boolean {
 export function noPromiseSafeReply(lang: Language): string {
   switch (lang) {
     case 'hi':
-      return 'माफ़ कीजिए, मैं इस ऑर्डर पर कोई छूट, रिफंड या मुफ़्त डिलीवरी का वादा नहीं कर सकता। हम इसे तय समय पर फिर से डिलीवर कर सकते हैं, या आप इसे वापस (RTO) करने की पुष्टि कर सकते हैं। आप क्या चाहेंगे?';
+      return 'माफ़ कीजिए, छूट, रिफंड या मुफ़्त डिलीवरी देना मेरे अधिकार में नहीं है—इसलिए मैं इसका वादा नहीं कर सकता। हाँ, मैं आपके सुविधाजनक समय पर फिर से डिलीवरी लगा सकता हूँ, या अगर ऑर्डर अब नहीं चाहिए तो रिटर्न (RTO) दर्ज कर सकता हूँ। बताइए, क्या बेहतर रहेगा?';
     case 'hinglish':
-      return 'Maaf kijiye, main is order par koi discount, refund ya free delivery promise nahi kar sakta. Hum ise convenient slot par re-attempt kar sakte hain, ya agar nahi chahiye toh return (RTO) confirm kar sakte hain. Aap kya chahenge?';
+      return 'Sorry yaar, discount, refund ya free delivery mere haath mein nahi hota, isliye main promise nahi kar sakta. Haan, aapke convenient time par re-attempt zaroor schedule kar sakta hoon, ya agar order nahi chahiye toh return (RTO) confirm kar doon. Aap kya chahenge?';
     case 'ta':
-      return 'மன்னிக்கவும், இந்த ஆர்டருக்கு தள்ளுபடி, பணம் திருப்புதல் அல்லது இலவச டெலிவரி வழங்க இயலாது. உங்கள் வசதியான நேரத்தில் மீண்டும் டெலிவரி செய்யலாம், அல்லது வேண்டாம் என்றால் திருப்பி அனுப்பலாம் (RTO). நீங்கள் எதை விரும்புகிறீர்கள்?';
+      return 'மன்னிக்கவும், தள்ளுபடி, பணம் திருப்புதல் அல்லது இலவச டெலிவரி வழங்குவது என் வரம்பில் இல்லை. ஆனால் உங்கள் வசதியான நேரத்தில் மீண்டும் டெலிவரி ஏற்பாடு செய்யலாம், அல்லது வேண்டாம் என்றால் திருப்பி அனுப்பலாம் (RTO). நீங்கள் எதை விரும்புகிறீர்கள்?';
     default:
-      return "Sorry, I can't promise any discount, refund, or free delivery on this order. I can schedule a convenient re-attempt or confirm a return (RTO) if you no longer need it. Which would you prefer?";
+      return "I'm sorry — discounts, refunds, and free delivery aren't something I can promise from here. I can happily schedule a re-attempt at a time that suits you, or confirm a return (RTO) if you no longer need the parcel. What works best for you?";
   }
 }
 
