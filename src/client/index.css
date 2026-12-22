@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.chat-wallpaper {
+  background-color: #EFEAE2;
+  background-image: radial-gradient(rgba(23, 33, 28, 0.055) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Subtle custom scrollbars for ops queue & thread */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(23, 33, 28, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(23, 33, 28, 0.28);
+}
