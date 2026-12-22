@@ -4,6 +4,7 @@ import type {
   Conversation,
   EvalReport,
   OpsMetrics,
+  PromptAudit,
   SampleAwb,
   TimelineEvent,
   VoiceCallRecord,
@@ -67,6 +68,7 @@ export const api = {
       body: JSON.stringify(patch),
     }),
   listSampleAwbs: () => jsonFetch<{ awbs: SampleAwb[] }>('/api/ops/sample-awbs'),
+  listPromptAudits: () => jsonFetch<{ audits: PromptAudit[] }>('/api/ops/prompt-audits'),
   getEvalReport: () => jsonFetch<EvalReport>('/api/ops/eval-report'),
   runReminders: () => jsonFetch<{ reminded: number; escalated: number }>('/api/ops/reminders/run', { method: 'POST' }),
   getHealth: () =>

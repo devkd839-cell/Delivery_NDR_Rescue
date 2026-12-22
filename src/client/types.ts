@@ -120,6 +120,17 @@ export interface SampleAwb {
   cod_amount: number;
 }
 
+export interface PromptAudit {
+  id: string;
+  conversation_id: string;
+  provider: string;
+  masked_prompt: string;
+  pii_redactions: string[];
+  response_preview: string;
+  cost_inr: number;
+  created_at: string;
+}
+
 export interface EvalReport {
   total: number;
   passed: number;

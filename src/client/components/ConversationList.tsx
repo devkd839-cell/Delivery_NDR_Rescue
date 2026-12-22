@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, AlertTriangle } from 'lucide-react';
+import { Search, AlertTriangle, BellRing, RotateCcw } from 'lucide-react';
 import type { Conversation } from '../types';
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -28,12 +28,43 @@ const REASON_SHORT: Record<string, string> = {
   COD_NOT_READY: 'COD Not Ready',
 };
 
+const AVATAR_TONES = [
+  'bg-[#E6F1EC] text-[#0F6B4B]',
+  'bg-[#EEF2FF] text-[#3730A3]',
+  'bg-[#FEF3C7] text-[#92400E]',
+  'bg-[#FCE7F3] text-[#9D174D]',
+  'bg-[#E0F2FE] text-[#075985]',
+  'bg-[#F3E8FF] text-[#6B21A8]',
+];
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+}
+
+function avatarTone(seed: string) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+}
+
+function relativeTime(iso: string) {
+  const diffMin = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.round(diffHr / 24)}d ago`;
+}
+
 interface Props {
   conversations: Conversation[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   filters: { status: string; reason: string; language: string; brand: string; search: string };
   onFilterChange: (patch: Partial<Props['filters']>) => void;
+  onResetFilters: () => void;
+  onRunReminders: () => Promise<void>;
   brands: string[];
 }
 
@@ -47,13 +78,63 @@ export const ConversationList: React.FC<Props> = ({
   onSelect,
   filters,
   onFilterChange,
+  onResetFilters,
+  onRunReminders,
   brands,
 }) => {
+  const [sweeping, setSweeping] = React.useState(false);
+
+  const activeFilterCount =
+    (filters.status !== 'all' ? 1 : 0) +
+    (filters.reason !== 'all' ? 1 : 0) +
+    (filters.language !== 'all' ? 1 : 0) +
+    (filters.brand !== 'all' ? 1 : 0) +
+    (filters.search.trim() ? 1 : 0);
+
+  const handleSweep = async () => {
+    setSweeping(true);
+    try {
+      await onRunReminders();
+    } finally {
+      setSweeping(false);
+    }
+  };
+
   return (
     <aside className="flex flex-col border-r border-[#DFE4DE] bg-white h-full overflow-hidden">
       <div className="p-3 border-b border-[#E6EBE5] space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#17211C]">Rescue Queue</span>
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#EDF2EC] text-[#35453C]">
+              {conversations.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                title="Clear active filters"
+                className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded text-[#0F6B4B] hover:bg-[#E8F4EE] cursor-pointer"
+              >
+                <RotateCcw className="w-2.5 h-2.5" /> Reset ({activeFilterCount})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSweep}
+              disabled={sweeping}
+              title="Run single-reminder sweep on quiet threads"
+              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border border-[#D8DFD7] bg-[#FAFBF9] hover:bg-[#F1F5F0] text-[#34443B] disabled:opacity-50 cursor-pointer"
+            >
+              <BellRing className="w-2.5 h-2.5 text-[#0F6B4B]" /> {sweeping ? 'Sweeping…' : 'Sweep'}
+            </button>
+          </div>
+        </div>
+
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#73827A] absolute left-2.5 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-[#73827A] absolute left-2.5 top-2" />
           <input
             type="text"
             value={filters.search}
@@ -118,7 +199,18 @@ export const ConversationList: React.FC<Props> = ({
 
       <div className="flex-1 overflow-y-auto divide-y divide-[#EEF1ED]">
         {conversations.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#73827A]">No conversations match these filters.</div>
+          <div className="p-6 text-center space-y-2">
+            <p className="text-xs text-[#64746B]">No deliveries match those filters right now.</p>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="text-[11px] font-medium px-2.5 py-1 rounded-md border border-[#CFD8CE] bg-white hover:bg-[#F3F6F2] text-[#0F6B4B] cursor-pointer"
+              >
+                Show all conversations
+              </button>
+            )}
+          </div>
         ) : (
           conversations.map((c) => {
             const st = STATUS_META[c.status] || { label: c.status, cls: 'bg-gray-100 text-gray-700' };
@@ -128,40 +220,59 @@ export const ConversationList: React.FC<Props> = ({
                 key={c.id}
                 onClick={() => onSelect(c.id)}
                 className={`w-full text-left px-3 py-2.5 transition-colors cursor-pointer ${
-                  isSelected ? 'bg-[#EDF5F1] border-l-[3px] border-l-[#0F6B4B]' : 'hover:bg-[#F7F9F6] border-l-[3px] border-l-transparent'
+                  isSelected
+                    ? 'bg-[#EDF5F1] border-l-[3px] border-l-[#0F6B4B]'
+                    : 'hover:bg-[#F7F9F6] border-l-[3px] border-l-transparent'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-medium text-[#17211C] truncate">{c.awb}</span>
-                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 ${st.cls}`}>
-                    {st.label}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="text-xs font-medium text-[#2F3E36] truncate">{c.brand}</span>
-                  <span className="text-[10px] text-[#5B6B62] shrink-0">₹{c.ndr_payload.cod_amount}</span>
-                </div>
-                <div className="flex items-center justify-between mt-1 gap-1">
-                  <span className="text-[10px] text-[#6A7A71] truncate">{REASON_SHORT[c.reason_code] || c.reason_code}</span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {c.attempt_no >= 2 && (
-                      <span
-                        title="Attempt 2 — one miss away from RTO"
-                        className="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1 py-0.5 rounded bg-[#FEF2F2] text-[#B42318]"
-                      >
-                        <AlertTriangle className="w-2.5 h-2.5" /> A{c.attempt_no}
-                      </span>
-                    )}
-                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-[#F0F3EF] text-[#3E4F46]">
-                      {LANG_LABEL[c.language] || c.language}
-                    </span>
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-semibold mt-0.5 ${avatarTone(
+                      c.ndr_payload.customer.name,
+                    )}`}
+                    title={c.ndr_payload.customer.name}
+                  >
+                    {getInitials(c.ndr_payload.customer.name)}
                   </div>
-                </div>
-                <div className="flex items-center justify-between mt-1 text-[10px] text-[#7D8C84]">
-                  <span className="truncate">
-                    {c.ndr_payload.address.city} · {maskPhone(c.ndr_payload.customer.phone)}
-                  </span>
-                  {c.takeover_active && <span className="text-[#6B21A8] font-medium">Human active</span>}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-medium text-[#17211C] truncate">{c.awb}</span>
+                      <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 ${st.cls}`}>
+                        {st.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between mt-0.5 gap-1">
+                      <span className="text-xs font-medium text-[#2F3E36] truncate">{c.brand}</span>
+                      <span className="text-[10px] text-[#5B6B62] shrink-0">₹{c.ndr_payload.cod_amount}</span>
+                    </div>
+                    <div className="flex items-center justify-between mt-1 gap-1">
+                      <span className="text-[10px] text-[#6A7A71] truncate">
+                        {REASON_SHORT[c.reason_code] || c.reason_code}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {c.attempt_no >= 2 && (
+                          <span
+                            title="Attempt 2 — one miss away from RTO"
+                            className="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1 py-0.5 rounded bg-[#FEF2F2] text-[#B42318]"
+                          >
+                            <AlertTriangle className="w-2.5 h-2.5" /> A{c.attempt_no}
+                          </span>
+                        )}
+                        <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-[#F0F3EF] text-[#3E4F46]">
+                          {LANG_LABEL[c.language] || c.language}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between mt-1 text-[10px] text-[#7D8C84]">
+                      <span className="truncate">
+                        {c.ndr_payload.address.city} · {maskPhone(c.ndr_payload.customer.phone)}
+                      </span>
+                      <span className="shrink-0 flex items-center gap-1.5">
+                        {c.takeover_active && <span className="text-[#6B21A8] font-medium">Desk active</span>}
+                        <span>{relativeTime(c.updated_at)}</span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </button>
             );
