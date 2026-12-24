@@ -1,17 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-.chat-wallpaper {
-  background-color: #EFEAE2;
-  background-image: radial-gradient(rgba(23, 33, 28, 0.055) 1px, transparent 1px);
-  background-size: 18px 18px;
+:root {
+  color-scheme: light;
 }
 
-/* Subtle custom scrollbars for ops queue & thread */
+body {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Warm, flat paper surface for chat history */
+.chat-surface {
+  background-color: #F2EFE9;
+}
+
+/* Subtle hairline scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -20,33 +27,19 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(23, 33, 28, 0.16);
+  background: rgba(28, 31, 29, 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(23, 33, 28, 0.28);
+  background: rgba(28, 31, 29, 0.25);
 }
 
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+/* Quiet fade for toast & dialogs */
+@keyframes quiet-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.toast-enter {
-  animation: toast-in 180ms ease-out;
-}
-
-@keyframes soft-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.85); }
-}
-
-.live-dot {
-  animation: soft-pulse 2.2s ease-in-out infinite;
+.quiet-enter {
+  animation: quiet-fade 140ms ease-out;
 }

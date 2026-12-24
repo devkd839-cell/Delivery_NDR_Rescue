@@ -1,73 +1,55 @@
 import React from 'react';
-import { CheckCircle2, Clock, IndianRupee, MessageSquare, ShieldAlert, TrendingUp } from 'lucide-react';
 import type { OpsMetrics } from '../types';
 
 export const OpsMetricsBar: React.FC<{ metrics: OpsMetrics | null }> = ({ metrics }) => {
   if (!metrics) return null;
 
-  const cards = [
+  const stats = [
     {
       label: 'Contacted',
       value: `${metrics.contacted}`,
-      sub: `${metrics.attempt2_share_pct}% Attempt 2`,
-      icon: MessageSquare,
-      accent: 'text-[#0F6B4B]',
+      note: `${metrics.attempt2_share_pct}% on 2nd attempt`,
     },
     {
       label: 'Resolved',
       value: `${metrics.resolved}`,
-      sub: `${metrics.awaiting_reply} awaiting · ${metrics.escalated_human} desk`,
-      icon: CheckCircle2,
-      accent: 'text-[#1D4E89]',
+      note: `${metrics.awaiting_reply} waiting · ${metrics.escalated_human} with desk`,
     },
     {
-      label: 'Rescued %',
+      label: 'Rescued',
       value: `${metrics.rescued_pct}%`,
-      sub: `${metrics.rescued} rescued / ${metrics.rto_confirmed} RTO`,
-      icon: TrendingUp,
-      accent: metrics.rescued_pct >= 70 ? 'text-[#0F6B4B]' : 'text-[#9A5B13]',
+      note: `${metrics.rescued} saved · ${metrics.rto_confirmed} RTO`,
+      tone: metrics.rescued_pct >= 70 ? 'text-[#1E5640]' : 'text-[#8A5A1A]',
     },
     {
-      label: 'RTO Avoided',
+      label: 'Freight saved',
       value: `₹${metrics.estimated_rto_saved_inr.toLocaleString('en-IN')}`,
-      sub: 'avg ₹175 freight saved/order',
-      icon: IndianRupee,
-      accent: 'text-[#0F6B4B]',
+      note: 'at ₹175 per order',
     },
     {
-      label: 'Median Resolve',
+      label: 'Median time',
       value: metrics.median_resolve_minutes !== null ? `${metrics.median_resolve_minutes}m` : '—',
-      sub: 'target < 120 min',
-      icon: Clock,
-      accent: 'text-[#17211C]',
+      note: 'goal under 2 hrs',
     },
     {
-      label: 'Cost / Rescue',
+      label: 'Cost / rescue',
       value: `₹${metrics.cost_per_rescued_inr.toFixed(2)}`,
-      sub: 'ceiling ₹10.00 (finance)',
-      icon: ShieldAlert,
-      accent: metrics.cost_per_rescued_inr <= 10 ? 'text-[#0F6B4B]' : 'text-[#B42318]',
+      note: 'budget ₹10.00 max',
+      tone: metrics.cost_per_rescued_inr <= 10 ? 'text-[#1E5640]' : 'text-[#9E2A2B]',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 px-4 py-3 border-b border-[#DFE4DE] bg-white">
-      {cards.map((c) => {
-        const Icon = c.icon;
-        return (
-          <div
-            key={c.label}
-            className="rounded-lg border border-[#E6EBE5] bg-[#FAFBF9] px-3 py-2 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium text-[#5B6B62]">
-              <span>{c.label}</span>
-              <Icon className="w-3.5 h-3.5 opacity-70" />
-            </div>
-            <div className={`text-lg font-semibold tracking-tight mt-0.5 ${c.accent}`}>{c.value}</div>
-            <div className="text-[10px] text-[#73827A] truncate">{c.sub}</div>
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 border-b border-[#E4E2DC] bg-white divide-y md:divide-y-0 md:divide-x divide-[#ECEAE4]">
+      {stats.map((s) => (
+        <div key={s.label} className="px-4 py-2.5">
+          <div className="text-[11px] text-[#666E68]">{s.label}</div>
+          <div className={`text-[19px] font-semibold leading-tight tracking-[-0.01em] mt-0.5 ${s.tone || 'text-[#1C1F1D]'}`}>
+            {s.value}
           </div>
-        );
-      })}
+          <div className="text-[11px] text-[#7D847E] truncate mt-0.5">{s.note}</div>
+        </div>
+      ))}
     </div>
   );
 };

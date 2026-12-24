@@ -1,14 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AlertCircle,
-  BarChart3,
-  CheckCircle2,
-  Play,
-  RefreshCw,
-  Settings2,
-  ShieldCheck,
-  Truck,
-} from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { api } from './api';
 import { ChatPanel } from './components/ChatPanel';
 import { ConversationList } from './components/ConversationList';
@@ -17,13 +8,12 @@ import { OpsMetricsBar } from './components/OpsMetricsBar';
 import { ShipmentTimeline } from './components/ShipmentTimeline';
 import type { ChatMessage, Conversation, OpsMetrics, TimelineEvent, VoiceCallRecord } from './types';
 
-const OPERATORS = ['Fatima (NDR Desk)', 'Rohan (NDR Desk)', 'Meera (Escalations)', 'Arjun (Pilot Ops)'];
+const OPERATORS = ['Fatima', 'Rohan', 'Meera', 'Arjun'];
 
-function shiftGreeting(fullName: string) {
-  const first = fullName.split(/\s+/)[0] || 'Team';
+function shiftGreeting(name: string) {
   const hr = new Date().getHours();
   const part = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  return `${part}, ${first}`;
+  return `${part}, ${name}`;
 }
 
 export default function App() {
@@ -35,10 +25,11 @@ export default function App() {
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [voiceCalls, setVoiceCalls] = useState<VoiceCallRecord[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
-  const [healthLabel, setHealthLabel] = useState('Mock TMS');
+  const [tmsMode, setTmsMode] = useState('Local sandbox');
   const [operatorName, setOperatorName] = useState<string>(() => {
     try {
-      return localStorage.getItem('dellivery_ops_name') || OPERATORS[0];
+      const saved = localStorage.getItem('dellivery_ops_name') || OPERATORS[0];
+      return saved.split(' (')[0];
     } catch {
       return OPERATORS[0];
     }
@@ -60,7 +51,7 @@ export default function App() {
 
   const showToast = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {
     setToast({ msg, kind });
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3000);
   }, []);
 
   const refreshList = useCallback(async () => {
@@ -89,7 +80,7 @@ export default function App() {
         setTimeline(d.timeline);
         setVoiceCalls(d.voice_calls);
       } catch (e) {
-        showToast(e instanceof Error ? e.message : 'Could not load conversation', 'err');
+        showToast(e instanceof Error ? e.message : 'Could not load chat', 'err');
       }
     },
     [showToast],
@@ -98,8 +89,8 @@ export default function App() {
   useEffect(() => {
     api
       .getHealth()
-      .then((h) => setHealthLabel(h.use_mock_tms ? 'Mock TMS Sandbox' : 'Live TMS Connected'))
-      .catch(() => setHealthLabel('Reconnecting…'));
+      .then((h) => setTmsMode(h.use_mock_tms ? 'Sandbox TMS' : 'Live TMS'))
+      .catch(() => setTmsMode('Offline'));
     api.listBrands().then((b) => setBrands(b.brands.map((x) => x.brand))).catch(() => undefined);
   }, []);
 
@@ -113,14 +104,16 @@ export default function App() {
     }
   }, [selectedId, refreshDetail]);
 
+  const operatorLabel = `${operatorName} (NDR Desk)`;
+
   const handleOperatorChange = (name: string) => {
     setOperatorName(name);
     try {
       localStorage.setItem('dellivery_ops_name', name);
     } catch {
-      // ignore storage errors
+      // ignore
     }
-    showToast(`Signed in as ${name}`);
+    showToast(`Switched to ${name}`);
   };
 
   const handleSendCustomer = async (text: string) => {
@@ -132,14 +125,14 @@ export default function App() {
       setTimeline(res.timeline);
       await refreshList();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Failed to send customer reply', 'err');
+      showToast(e instanceof Error ? e.message : 'Failed to send reply', 'err');
     }
   };
 
   const handleSendOps = async (text: string) => {
     if (!selectedId) return;
     try {
-      const res = await api.sendOpsReply(selectedId, text, operatorName);
+      const res = await api.sendOpsReply(selectedId, text, operatorLabel);
       setSelectedConv(res.conversation);
       setMessages(res.messages);
       setTimeline(res.timeline);
@@ -152,15 +145,13 @@ export default function App() {
   const handleToggleTakeover = async (active: boolean) => {
     if (!selectedId) return;
     try {
-      const res = await api.toggleTakeover(selectedId, active, operatorName);
+      const res = await api.toggleTakeover(selectedId, active, operatorLabel);
       setSelectedConv(res.conversation);
       setTimeline(res.timeline);
-      showToast(
-        active ? `AI paused — ${operatorName} now owns this thread.` : 'Handed back to the Dellivery AI agent.',
-      );
+      showToast(active ? `You have this chat now, ${operatorName}.` : 'Auto-reply resumed.');
       await refreshList();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not update takeover state', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not switch mode', 'err');
     }
   };
 
@@ -170,16 +161,16 @@ export default function App() {
       const res = await api.triggerVoiceCall(selectedId, 'exotel_stub');
       setVoiceCalls((prev) => [res.voice_call, ...prev]);
       setTimeline(res.timeline);
-      showToast('Outbound voice fallback call queued.');
+      showToast('Follow-up call queued.');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not queue voice call', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not queue call', 'err');
     }
   };
 
   const handleRunReminders = async () => {
     try {
       const res = await api.runReminders();
-      showToast(`Sweep done: ${res.reminded} reminded · ${res.escalated} escalated to desk.`);
+      showToast(`${res.reminded} reminded · ${res.escalated} sent to desk`);
       await refreshList();
       if (selectedId) await refreshDetail(selectedId);
     } catch (e) {
@@ -188,33 +179,40 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#F5F6F3]">
-      {/* Top Bar */}
-      <header className="px-4 py-2.5 bg-white border-b border-[#DFE4DE] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#0F6B4B] flex items-center justify-center text-white shadow-xs">
-            <Truck className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-tight text-[#17211C]">Dellivery NDR Rescue</h1>
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#E8F4EE] text-[#0F6B4B]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#0F6B4B] live-dot" />
-                {healthLabel}
-              </span>
-            </div>
-            <p className="text-[11px] text-[#64746B]">
-              {shiftGreeting(operatorName)} · Gurugram Ops Desk · WhatsApp Rescue & Idempotent TMS Sync
-            </p>
-          </div>
+    <div className="h-screen flex flex-col overflow-hidden bg-[#F6F5F1]">
+      {/* Top bar */}
+      <header className="px-4 py-2.5 bg-white border-b border-[#E4E2DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="text-[16px] font-bold tracking-[-0.015em] text-[#1C1F1D]">Dellivery</h1>
+          <span className="text-xs text-[#7D847E]">
+            {shiftGreeting(operatorName)} · Gurugram NDR Desk · {tmsMode}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <nav className="flex flex-wrap items-center gap-3 text-xs">
+          <button
+            onClick={() => setAuditOpen(true)}
+            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+          >
+            Privacy log
+          </button>
+          <button
+            onClick={() => setEvalOpen(true)}
+            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+          >
+            Test report
+          </button>
+          <button
+            onClick={() => setBrandsOpen(true)}
+            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+          >
+            Brands
+          </button>
           <select
             value={operatorName}
             onChange={(e) => handleOperatorChange(e.target.value)}
-            title="Switch active desk operator"
-            className="text-[11px] px-2 py-1.5 rounded-lg border border-[#D4DCD3] bg-[#FAFBF9] text-[#2F3E36] cursor-pointer"
+            aria-label="Operator"
+            className="text-xs px-2 py-1 rounded border border-[#DCDAD3] bg-[#FAF9F6] text-[#2F3531] cursor-pointer"
           >
             {OPERATORS.map((op) => (
               <option key={op} value={op}>
@@ -223,44 +221,27 @@ export default function App() {
             ))}
           </select>
           <button
-            onClick={() => setAuditOpen(true)}
-            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-[#D4DCD3] bg-white hover:bg-[#F3F6F2] text-[#2F3E36] cursor-pointer"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0F6B4B]" /> Prompt Audit
-          </button>
-          <button
-            onClick={() => setEvalOpen(true)}
-            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-[#D4DCD3] bg-white hover:bg-[#F3F6F2] text-[#2F3E36] cursor-pointer"
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-[#0F6B4B]" /> Eval Report
-          </button>
-          <button
-            onClick={() => setBrandsOpen(true)}
-            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-[#D4DCD3] bg-white hover:bg-[#F3F6F2] text-[#2F3E36] cursor-pointer"
-          >
-            <Settings2 className="w-3.5 h-3.5 text-[#0F6B4B]" /> Brands
-          </button>
-          <button
             onClick={() => void refreshList()}
-            title="Refresh metrics & queue"
-            className="p-1.5 rounded-lg border border-[#D4DCD3] bg-white hover:bg-[#F3F6F2] text-[#2F3E36] cursor-pointer"
+            title="Refresh"
+            aria-label="Refresh"
+            className="p-1.5 rounded border border-[#DCDAD3] bg-white hover:bg-[#F6F5F1] text-[#4F5651] cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setSimOpen(true)}
-            className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-[#0F6B4B] text-white hover:bg-[#0B533A] cursor-pointer"
+            className="font-medium px-3 py-1.5 rounded bg-[#1E5640] text-white hover:bg-[#174432] cursor-pointer"
           >
-            <Play className="w-3.5 h-3.5" /> Simulate NDR
+            New test chat
           </button>
-        </div>
+        </nav>
       </header>
 
-      {/* Metrics Strip */}
+      {/* Metrics */}
       <OpsMetricsBar metrics={metrics} />
 
-      {/* Main 3-Pane Workspace */}
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_310px] min-h-0 overflow-hidden">
+      {/* 3-pane workspace */}
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] min-h-0 overflow-hidden">
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}
@@ -274,7 +255,7 @@ export default function App() {
         <ChatPanel
           conversation={selectedConv}
           messages={messages}
-          operatorName={operatorName}
+          operatorName={operatorLabel}
           onSendCustomer={handleSendCustomer}
           onSendOps={handleSendOps}
           onToggleTakeover={handleToggleTakeover}
@@ -283,33 +264,28 @@ export default function App() {
         <ShipmentTimeline conversation={selectedConv} timeline={timeline} voiceCalls={voiceCalls} />
       </main>
 
-      {/* Modals */}
+      {/* Dialogs */}
       <SimulateModal
         open={simOpen}
         onClose={() => setSimOpen(false)}
         onStarted={async (id) => {
           setSelectedId(id);
-          showToast('Started fresh NDR WhatsApp simulation.');
+          showToast('Test chat opened.');
           await refreshList();
           await refreshDetail(id);
         }}
       />
-      <BrandConfigModal open={brandsOpen} onClose={() => setBrandsOpen(false)} onSaved={() => showToast('Brand policy saved.')} />
+      <BrandConfigModal open={brandsOpen} onClose={() => setBrandsOpen(false)} onSaved={() => showToast('Saved.')} />
       <PromptAuditModal open={auditOpen} onClose={() => setAuditOpen(false)} />
       <EvalReportModal open={evalOpen} onClose={() => setEvalOpen(false)} />
 
       {toast && (
         <div
-          className={`fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg text-xs shadow-lg flex items-center gap-1.5 toast-enter ${
-            toast.kind === 'err' ? 'bg-[#991B1B] text-white' : 'bg-[#17211C] text-white'
+          className={`fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded text-xs text-white shadow-md quiet-enter ${
+            toast.kind === 'err' ? 'bg-[#8F2425]' : 'bg-[#222624]'
           }`}
         >
-          {toast.kind === 'err' ? (
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#6EE7B7] shrink-0" />
-          )}
-          <span>{toast.msg}</span>
+          {toast.msg}
         </div>
       )}
     </div>
