@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { Conversation } from '../types';
 
@@ -28,7 +28,6 @@ const REASON_SHORT: Record<string, string> = {
   COD_NOT_READY: 'Cash not ready',
 };
 
-// Soft earth-toned avatar swatches — warm, calm, never neon
 const AVATAR_SWATCHES = [
   'bg-[#E4ECE7] text-[#1B4D3E]',
   'bg-[#F4E7DF] text-[#8E4326]',
@@ -80,13 +79,37 @@ export const ConversationList: React.FC<Props> = ({
   brands,
 }) => {
   const [sweeping, setSweeping] = useState(false);
+  const [onlyAttempt2, setOnlyAttempt2] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  // Press "/" anywhere outside an input to jump right into queue search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const visible = onlyAttempt2 ? conversations.filter((c) => c.attempt_no >= 2) : conversations;
+  const attempt2Count = conversations.filter((c) => c.attempt_no >= 2).length;
 
   const hasFilters =
+    onlyAttempt2 ||
     filters.status !== 'all' ||
     filters.reason !== 'all' ||
     filters.language !== 'all' ||
     filters.brand !== 'all' ||
     Boolean(filters.search.trim());
+
+  const handleReset = () => {
+    setOnlyAttempt2(false);
+    onResetFilters();
+  };
 
   const handleSweep = async () => {
     setSweeping(true);
@@ -102,13 +125,13 @@ export const ConversationList: React.FC<Props> = ({
       <div className="p-3.5 border-b border-[#ECE7DD] space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-[#22241F]">
-            Today’s queue <span className="font-normal text-[#838179]">· {conversations.length}</span>
+            Today’s queue <span className="font-normal text-[#838179]">· {visible.length}</span>
           </span>
           <div className="flex items-center gap-2.5">
             {hasFilters && (
               <button
                 type="button"
-                onClick={onResetFilters}
+                onClick={handleReset}
                 className="text-[11px] text-[#6C6B63] hover:text-[#22241F] underline underline-offset-2 cursor-pointer"
               >
                 Clear
@@ -129,10 +152,11 @@ export const ConversationList: React.FC<Props> = ({
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-[#908E86] absolute left-2.5 top-[9px]" />
           <input
+            ref={searchRef}
             type="text"
             value={filters.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            placeholder="Search name, AWB, or city"
+            placeholder="Search name, AWB, city  ( / )"
             className="w-full pl-8 pr-3 py-1.5 text-[13px] rounded-lg border border-[#E0DBD0] bg-white placeholder:text-[#9D9A92] focus:outline-none focus:border-[#1B4D3E] transition-colors"
           />
         </div>
@@ -189,17 +213,31 @@ export const ConversationList: React.FC<Props> = ({
             ))}
           </select>
         </div>
+
+        {/* One-click focus toggle for urgent 2nd-attempt parcels */}
+        <label className="flex items-center justify-between text-[11.5px] text-[#5E5D55] pt-0.5 cursor-pointer select-none">
+          <span className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={onlyAttempt2}
+              onChange={(e) => setOnlyAttempt2(e.target.checked)}
+              className="accent-[#B85D3B] rounded cursor-pointer"
+            />
+            <span>Focus on 2nd-try parcels</span>
+          </span>
+          <span className="text-[#B85D3B] font-medium num-tabular">{attempt2Count} urgent</span>
+        </label>
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-[#F0ECE3]">
-        {conversations.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="p-8 text-center space-y-2">
             <p className="text-[13px] font-medium text-[#3B3D36]">Quiet here right now</p>
             <p className="text-xs text-[#838179]">No deliveries match those filters.</p>
             {hasFilters && (
               <button
                 type="button"
-                onClick={onResetFilters}
+                onClick={handleReset}
                 className="mt-1 text-xs font-medium text-[#1B4D3E] underline underline-offset-2 cursor-pointer"
               >
                 Show every conversation
@@ -207,7 +245,7 @@ export const ConversationList: React.FC<Props> = ({
             )}
           </div>
         ) : (
-          conversations.map((c) => {
+          visible.map((c) => {
             const st = STATUS_META[c.status] || { label: c.status, dot: 'bg-gray-400', text: 'text-gray-600' };
             const isSelected = c.id === selectedId;
             return (

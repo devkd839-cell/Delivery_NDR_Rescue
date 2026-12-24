@@ -69,6 +69,16 @@ export const api = {
     }),
   listSampleAwbs: () => jsonFetch<{ awbs: SampleAwb[] }>('/api/ops/sample-awbs'),
   listPromptAudits: () => jsonFetch<{ audits: PromptAudit[] }>('/api/ops/prompt-audits'),
+  checkPincode: (pincode: string) =>
+    jsonFetch<{
+      pincode: string;
+      serviceable: boolean;
+      city?: string;
+      state?: string;
+      hub?: string;
+      cod_allowed?: boolean;
+      reason?: string;
+    }>(`/api/pincodes/${encodeURIComponent(pincode.trim())}`),
   getEvalReport: () => jsonFetch<EvalReport>('/api/ops/eval-report'),
   runReminders: () => jsonFetch<{ reminded: number; escalated: number }>('/api/ops/reminders/run', { method: 'POST' }),
   getHealth: () =>

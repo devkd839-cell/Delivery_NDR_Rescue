@@ -65,6 +65,7 @@ export const ChatPanel: React.FC<Props> = ({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [showMasked, setShowMasked] = useState(false);
+  const [copiedAwb, setCopiedAwb] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -108,6 +109,16 @@ export const ChatPanel: React.FC<Props> = ({
     await sendText(draft);
   };
 
+  const copyAwb = async () => {
+    try {
+      await navigator.clipboard.writeText(conversation.awb);
+      setCopiedAwb(true);
+      setTimeout(() => setCopiedAwb(false), 1600);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <section className="flex flex-col h-full overflow-hidden bg-[#FCFBF8]">
       {/* Header */}
@@ -127,7 +138,14 @@ export const ChatPanel: React.FC<Props> = ({
                   ? `${customerFirst[0]?.toUpperCase() || 'C'}*** (hidden)`
                   : conversation.ndr_payload.customer.name}
               </h2>
-              <span className="font-mono text-[11px] text-[#7D7B73]">{conversation.awb}</span>
+              <button
+                type="button"
+                onClick={() => void copyAwb()}
+                title="Click to copy AWB"
+                className="font-mono text-[11px] text-[#7D7B73] hover:text-[#1B4D3E] transition-colors cursor-pointer"
+              >
+                {copiedAwb ? 'Copied AWB' : conversation.awb}
+              </button>
             </div>
             <p className="text-xs text-[#6C6B63] truncate" title={conversation.ndr_payload.courier_remark}>
               {conversation.brand} · {conversation.ndr_payload.address.city} · ₹{conversation.ndr_payload.cod_amount} COD
@@ -237,6 +255,13 @@ export const ChatPanel: React.FC<Props> = ({
             </React.Fragment>
           );
         })}
+        {sending && mode === 'customer' && (
+          <div className="flex justify-end quiet-enter">
+            <div className="px-3.5 py-2 rounded-2xl rounded-br-sm bg-[#E3EFE8] text-[#4C6D5E] text-xs italic bubble-shadow">
+              Dellivery is typing…
+            </div>
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
