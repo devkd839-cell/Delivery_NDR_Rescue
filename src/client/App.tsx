@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { api } from './api';
 import { ChatPanel } from './components/ChatPanel';
 import { ConversationList } from './components/ConversationList';
@@ -10,10 +9,12 @@ import type { ChatMessage, Conversation, OpsMetrics, TimelineEvent, VoiceCallRec
 
 const OPERATORS = ['Fatima', 'Rohan', 'Meera', 'Arjun'];
 
-function shiftGreeting(name: string) {
-  const hr = new Date().getHours();
-  const part = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  return `${part}, ${name}`;
+function timeOfDayLabel(date: Date = new Date()): string {
+  const hr = date.getHours();
+  if (hr >= 5 && hr < 12) return 'Morning';
+  if (hr >= 12 && hr < 17) return 'Afternoon';
+  if (hr >= 17 && hr < 21) return 'Evening';
+  return 'Night';
 }
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
   const [voiceCalls, setVoiceCalls] = useState<VoiceCallRecord[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [tmsMode, setTmsMode] = useState('Local sandbox');
+  const [dayPart, setDayPart] = useState(() => timeOfDayLabel());
   const [operatorName, setOperatorName] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('dellivery_ops_name') || OPERATORS[0];
@@ -85,6 +87,11 @@ export default function App() {
     },
     [showToast],
   );
+
+  useEffect(() => {
+    const id = setInterval(() => setDayPart(timeOfDayLabel()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     api
@@ -199,7 +206,7 @@ export default function App() {
               <span className="text-[11px] text-[#838179]">NDR Desk · {tmsMode}</span>
             </div>
             <p className="text-xs text-[#6C6B63] leading-tight">
-              {shiftGreeting(operatorName)} · Gurugram shift{savedToday}
+              {dayPart} · {operatorName} · Gurugram shift{savedToday}
             </p>
           </div>
         </div>
@@ -235,14 +242,6 @@ export default function App() {
               </option>
             ))}
           </select>
-          <button
-            onClick={() => void refreshList()}
-            title="Refresh queue"
-            aria-label="Refresh queue"
-            className="p-1.5 rounded-md border border-[#DFDAD0] bg-white hover:bg-[#F5F2EC] text-[#56554E] transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
           <button
             onClick={() => setSimOpen(true)}
             className="font-medium px-3.5 py-1.5 rounded-md bg-[#1B4D3E] text-white hover:bg-[#143B2F] transition-colors cursor-pointer"
