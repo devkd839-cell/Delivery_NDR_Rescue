@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { customerInitials, customerSwatch } from './ConversationList';
 import type { ChatMessage, Conversation } from '../types';
 
 interface Props {
@@ -19,12 +20,25 @@ function fmtTime(iso: string) {
   }
 }
 
+function fmtDay(iso: string) {
+  try {
+    const d = new Date(iso);
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    const yest = new Date(today.getTime() - 86_400_000);
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  } catch {
+    return '';
+  }
+}
+
 function quickChipsFor(conv: Conversation, mode: 'customer' | 'ops'): string[] {
   if (mode === 'ops') {
     return [
       'Hi, calling in from Dellivery Gurugram desk — I will personally make sure this gets sorted.',
       'Noted the landmark for our rider. Which 2-hour window works best tomorrow?',
-      'Sorry for the missed attempt. I am flagging this parcel for our next run.',
+      'Sorry for the missed attempt. Flagging this parcel for our next dispatch run.',
     ];
   }
   switch (conv.reason_code) {
@@ -59,10 +73,10 @@ export const ChatPanel: React.FC<Props> = ({
 
   if (!conversation) {
     return (
-      <section className="flex flex-col items-center justify-center bg-[#F2EFE9] text-center px-6 gap-1.5">
-        <p className="text-[15px] font-medium text-[#2F3531]">Select a delivery from the left</p>
-        <p className="text-[13px] text-[#6E7570] max-w-xs">
-          Read the conversation, step in manually anytime, or test replies as the customer.
+      <section className="flex flex-col items-center justify-center chat-surface text-center px-8 gap-2">
+        <p className="font-display text-lg text-[#2E302A]">Pick a delivery to catch up</p>
+        <p className="text-[13.5px] text-[#6E6C64] max-w-xs leading-relaxed">
+          Read the customer’s thread, step in personally when needed, or test replies in any language.
         </p>
       </section>
     );
@@ -71,6 +85,7 @@ export const ChatPanel: React.FC<Props> = ({
   const mode = conversation.takeover_active ? 'ops' : 'customer';
   const chips = quickChipsFor(conversation, mode);
   const customerFirst = conversation.ndr_payload.customer.name.trim().split(/\s+/)[0] || 'Customer';
+  const repFirst = operatorName.split(' (')[0];
 
   const sendText = async (text: string) => {
     const clean = text.trim();
@@ -94,45 +109,53 @@ export const ChatPanel: React.FC<Props> = ({
   };
 
   return (
-    <section className="flex flex-col h-full overflow-hidden bg-white">
+    <section className="flex flex-col h-full overflow-hidden bg-[#FCFBF8]">
       {/* Header */}
-      <header className="px-4 py-3 border-b border-[#E4E2DC] bg-white flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-2.5 flex-wrap">
-            <h2 className="text-[15px] font-semibold text-[#1C1F1D] truncate">
-              {showMasked
-                ? `${customerFirst[0]?.toUpperCase() || 'C'}*** (hidden)`
-                : conversation.ndr_payload.customer.name}
-            </h2>
-            <span className="font-mono text-[11px] text-[#5A615C]">{conversation.awb}</span>
+      <header className="px-4 py-3 border-b border-[#E5E0D6] bg-[#FCFBF8] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold ${
+              showMasked ? 'bg-[#ECE9E1] text-[#6C6B63]' : customerSwatch(conversation.ndr_payload.customer.name)
+            }`}
+          >
+            {showMasked ? '•' : customerInitials(conversation.ndr_payload.customer.name)}
           </div>
-          <p className="text-xs text-[#666E68] mt-0.5 truncate" title={conversation.ndr_payload.courier_remark}>
-            {conversation.brand} · Attempt {conversation.attempt_no} · ₹{conversation.ndr_payload.cod_amount} COD ·{' '}
-            {conversation.ndr_payload.address.city}
-            {conversation.tms_write_status === 'synced' && (
-              <span className="text-[#1E5640] font-medium"> · Saved to TMS</span>
-            )}
-          </p>
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <h2 className="font-display text-[17px] font-medium text-[#22241F] truncate">
+                {showMasked
+                  ? `${customerFirst[0]?.toUpperCase() || 'C'}*** (hidden)`
+                  : conversation.ndr_payload.customer.name}
+              </h2>
+              <span className="font-mono text-[11px] text-[#7D7B73]">{conversation.awb}</span>
+            </div>
+            <p className="text-xs text-[#6C6B63] truncate" title={conversation.ndr_payload.courier_remark}>
+              {conversation.brand} · {conversation.ndr_payload.address.city} · ₹{conversation.ndr_payload.cod_amount} COD
+              {conversation.tms_write_status === 'synced' && (
+                <span className="text-[#1B4D3E] font-medium"> · Saved to TMS</span>
+              )}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShowMasked((s) => !s)}
-            className={`text-xs px-2.5 py-1.5 rounded border transition cursor-pointer ${
+            className={`text-xs px-2.5 py-1.5 rounded-md border transition-colors cursor-pointer ${
               showMasked
-                ? 'border-[#1E5640] bg-[#EEF4F0] text-[#1E5640]'
-                : 'border-[#DCDAD3] bg-white text-[#3F4641] hover:bg-[#F6F5F1]'
+                ? 'border-[#1B4D3E] bg-[#ECF2EE] text-[#1B4D3E]'
+                : 'border-[#DFDAD0] bg-white text-[#41423B] hover:bg-[#F5F2EC]'
             }`}
           >
-            {showMasked ? 'Show details' : 'Hide PII'}
+            {showMasked ? 'Show PII' : 'Hide PII'}
           </button>
 
           <button
             type="button"
             onClick={onTriggerVoice}
             disabled={conversation.opt_out}
-            className="text-xs px-2.5 py-1.5 rounded border border-[#DCDAD3] bg-white text-[#3F4641] hover:bg-[#F6F5F1] disabled:opacity-40 cursor-pointer"
+            className="text-xs px-2.5 py-1.5 rounded-md border border-[#DFDAD0] bg-white text-[#41423B] hover:bg-[#F5F2EC] disabled:opacity-40 transition-colors cursor-pointer"
           >
             Queue call
           </button>
@@ -140,10 +163,10 @@ export const ChatPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onToggleTakeover(!conversation.takeover_active)}
-            className={`text-xs font-medium px-3 py-1.5 rounded transition cursor-pointer ${
+            className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
               conversation.takeover_active
-                ? 'bg-[#6E5A3E] text-white hover:bg-[#594831]'
-                : 'bg-[#1E5640] text-white hover:bg-[#174432]'
+                ? 'bg-[#7A5E3E] text-white hover:bg-[#644C31]'
+                : 'bg-[#1B4D3E] text-white hover:bg-[#143B2F]'
             }`}
           >
             {conversation.takeover_active ? 'Resume auto-reply' : 'Take over'}
@@ -151,62 +174,82 @@ export const ChatPanel: React.FC<Props> = ({
         </div>
       </header>
 
-      {/* Status notes */}
+      {/* Quiet status notes */}
       {conversation.opt_out && (
-        <div className="px-4 py-2 bg-[#F1F0EC] border-b border-[#E4E2DC] text-xs text-[#4C524E]">
-          {customerFirst} asked us to stop messaging (STOP). Both automated and manual replies are paused.
+        <div className="px-4 py-2 bg-[#ECEAE4] border-b border-[#E0DDD5] text-xs text-[#4F4E48]">
+          {customerFirst} asked us to stop texting (STOP). Outreach is completely paused out of respect.
         </div>
       )}
       {conversation.takeover_active && !conversation.opt_out && (
-        <div className="px-4 py-2 bg-[#F7F1E3] border-b border-[#E8DEC8] text-xs text-[#5E4B32]">
-          Manual mode — {conversation.takeover_agent || operatorName} is handling this chat. Auto-replies are paused.
+        <div className="px-4 py-2 bg-[#F6EFE1] border-b border-[#E7DAC1] text-xs text-[#614C32]">
+          You’re replying personally as {repFirst}. Auto-replies are paused until you hand this thread back.
         </div>
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 chat-surface">
-        {messages.map((m) => {
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5 chat-surface">
+        {messages.map((m, idx) => {
           const isCustomer = m.sender === 'customer';
           const isOps = m.sender === 'human_ops';
           const displayText = showMasked ? m.masked_text : m.text;
+          const day = fmtDay(m.created_at);
+          const prevDay = idx > 0 ? fmtDay(messages[idx - 1].created_at) : null;
+          const showDay = day && day !== prevDay;
           const who = isCustomer
             ? showMasked
               ? 'Customer'
               : customerFirst
             : isOps
-              ? m.tag || operatorName
+              ? (m.tag || repFirst).split(' (')[0]
               : 'Dellivery';
 
           return (
-            <div key={m.id} className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'}`}>
-              <div className="text-[11px] text-[#7A7E78] mb-0.5 px-1">
-                {who} · {fmtTime(m.created_at)}
+            <React.Fragment key={m.id}>
+              {showDay && (
+                <div className="flex justify-center my-2">
+                  <span className="text-[11px] font-medium text-[#706E66] bg-[#FCFBF8]/90 px-3 py-0.5 rounded-full border border-[#E5E0D6]">
+                    {day}
+                  </span>
+                </div>
+              )}
+              <div className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'} quiet-enter`}>
+                <div
+                  className={`max-w-[76%] px-3.5 py-2.5 bubble-shadow text-[14px] leading-relaxed ${
+                    isCustomer
+                      ? 'bg-white text-[#22241F] rounded-2xl rounded-bl-sm'
+                      : isOps
+                        ? 'bg-[#F8F0DF] text-[#352A1B] rounded-2xl rounded-br-sm'
+                        : 'bg-[#E3EFE8] text-[#172C23] rounded-2xl rounded-br-sm'
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap break-words">{displayText}</p>
+                  <div
+                    className={`flex items-center justify-end gap-1.5 mt-1 text-[10.5px] num-tabular ${
+                      isCustomer ? 'text-[#8C8A82]' : isOps ? 'text-[#8D7A5E]' : 'text-[#547566]'
+                    }`}
+                  >
+                    <span>{who}</span>
+                    <span>·</span>
+                    <span>{fmtTime(m.created_at)}</span>
+                  </div>
+                </div>
               </div>
-              <div
-                className={`max-w-[76%] rounded-lg px-3.5 py-2 text-[14px] leading-snug border ${
-                  isCustomer
-                    ? 'bg-white text-[#1C1F1D] border-[#E4E1D9]'
-                    : isOps
-                      ? 'bg-[#F7F1E3] text-[#2F261A] border-[#E5D9BE]'
-                      : 'bg-[#E5EFE9] text-[#172821] border-[#CEE0D5]'
-                }`}
-              >
-                <p className="whitespace-pre-wrap break-words">{displayText}</p>
-              </div>
-            </div>
+            </React.Fragment>
           );
         })}
         <div ref={bottomRef} />
       </div>
 
       {/* Composer */}
-      <form onSubmit={handleSubmit} className="px-4 py-3 border-t border-[#E4E2DC] bg-[#FAF9F6] space-y-2">
-        <div className="text-[11px] text-[#666E68]">
-          {mode === 'ops'
-            ? `Sending as ${operatorName}`
-            : conversation.opt_out
-              ? 'Opted out — send a test line to confirm no reply goes out.'
-              : 'Test reply as customer (English, Hinglish, Hindi, or Tamil)'}
+      <form onSubmit={handleSubmit} className="px-4 py-3 border-t border-[#E5E0D6] bg-[#FCFBF8] space-y-2">
+        <div className="flex items-center justify-between text-[11px] text-[#7A7870]">
+          <span>
+            {mode === 'ops'
+              ? `Writing as ${repFirst}`
+              : conversation.opt_out
+                ? 'Opted out — send a line below to verify the thread stays silent.'
+                : `Try replying as ${customerFirst} (English, Hinglish, हिंदी, or தமிழ்)`}
+          </span>
         </div>
 
         {!(conversation.opt_out && mode === 'ops') && (
@@ -217,7 +260,7 @@ export const ChatPanel: React.FC<Props> = ({
                 type="button"
                 disabled={sending}
                 onClick={() => (mode === 'ops' ? setDraft(chip) : void sendText(chip))}
-                className="text-[11px] px-2.5 py-1 rounded border border-[#DFDDD6] bg-white hover:bg-[#F2F1EC] text-[#3F4641] whitespace-nowrap transition cursor-pointer disabled:opacity-40"
+                className="text-[11px] px-2.5 py-1 rounded-full border border-[#E0DBD0] bg-white hover:bg-[#F3EFE7] text-[#43443C] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40"
               >
                 {chip.length > 36 ? `${chip.slice(0, 34)}…` : chip}
               </button>
@@ -232,16 +275,14 @@ export const ChatPanel: React.FC<Props> = ({
             disabled={sending || (conversation.opt_out && mode === 'ops')}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
-              mode === 'ops'
-                ? `Write a reply as ${operatorName}…`
-                : 'Type what the customer says…'
+              mode === 'ops' ? `Write a warm reply as ${repFirst}…` : `Reply as ${customerFirst}…`
             }
-            className="flex-1 px-3 py-2 text-[13px] rounded border border-[#D8D5CD] bg-white placeholder:text-[#969C98] focus:outline-none focus:border-[#1E5640]"
+            className="flex-1 px-3.5 py-2 text-[13.5px] rounded-lg border border-[#DCD6CA] bg-white placeholder:text-[#9D9A92] focus:outline-none focus:border-[#1B4D3E] transition-colors"
           />
           <button
             type="submit"
             disabled={sending || !draft.trim() || (conversation.opt_out && mode === 'ops')}
-            className="px-4 py-2 rounded text-[13px] font-medium bg-[#1E5640] text-white hover:bg-[#174432] disabled:opacity-40 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-[13px] font-medium bg-[#1B4D3E] text-white hover:bg-[#143B2F] disabled:opacity-40 transition-colors cursor-pointer"
           >
             {sending ? 'Sending…' : 'Send'}
           </button>

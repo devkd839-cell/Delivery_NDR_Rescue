@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -13,12 +14,29 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Warm, flat paper surface for chat history */
-.chat-surface {
-  background-color: #F2EFE9;
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
 }
 
-/* Subtle hairline scrollbars */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Soft linen-tinted conversation backdrop — warm and calm for long shifts */
+.chat-surface {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(27, 77, 62, 0.028), transparent 46%),
+    radial-gradient(circle at 88% 82%, rgba(184, 93, 59, 0.03), transparent 48%),
+    #EFEAE0;
+}
+
+/* Subtle tactile paper shadow */
+.bubble-shadow {
+  box-shadow: 0 1px 2px rgba(34, 36, 31, 0.06), 0 0 0 1px rgba(34, 36, 31, 0.04);
+}
+
+/* Quiet scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -27,19 +45,18 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(28, 31, 29, 0.14);
+  background: rgba(34, 36, 31, 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(28, 31, 29, 0.25);
+  background: rgba(34, 36, 31, 0.24);
 }
 
-/* Quiet fade for toast & dialogs */
-@keyframes quiet-fade {
-  from { opacity: 0; transform: translateY(4px); }
+@keyframes gentle-in {
+  from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .quiet-enter {
-  animation: quiet-fade 140ms ease-out;
+  animation: gentle-in 160ms ease-out;
 }

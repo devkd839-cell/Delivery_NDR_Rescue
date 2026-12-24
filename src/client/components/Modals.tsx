@@ -23,21 +23,21 @@ const ModalShell: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#1B1C18]/35 flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className={`bg-white rounded-lg border border-[#DAD7CF] shadow-lg w-full ${maxWidth} max-h-[82vh] flex flex-col overflow-hidden quiet-enter`}
+        className={`bg-[#FCFBF8] rounded-xl border border-[#DFDAD0] shadow-xl w-full ${maxWidth} max-h-[82vh] flex flex-col overflow-hidden quiet-enter`}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#ECEAE4]">
-          <h3 className="text-[15px] font-semibold text-[#1C1F1D]">{title}</h3>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#ECE7DD]">
+          <h3 className="font-display text-[17px] font-medium text-[#22241F]">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 rounded hover:bg-[#F3F2EE] text-[#5A615C] cursor-pointer"
+            className="p-1 rounded-md hover:bg-[#EFECE4] text-[#66655D] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -86,15 +86,15 @@ export const SimulateModal: React.FC<{
 
   return (
     <ModalShell open={open} onClose={onClose} maxWidth="max-w-lg" title="Start a test chat">
-      <div className="p-4 space-y-3">
-        <p className="text-[13px] text-[#5A615C] leading-relaxed">
-          Pick a failed shipment below. You can reply as the customer in English, Hinglish, Hindi, or Tamil to see how the desk handles it.
+      <div className="p-5 space-y-3.5">
+        <p className="text-[13.5px] text-[#5E5D55] leading-relaxed">
+          Pick a failed parcel below and reply like a customer in English, Hinglish, Hindi, or Tamil to see how the desk responds.
         </p>
-        {error && <p className="text-xs text-[#9E2A2B] bg-[#FBF2F2] px-3 py-2 rounded">{error}</p>}
+        {error && <p className="text-xs text-[#8E2F25] bg-[#F8EAE7] px-3 py-2 rounded-md">{error}</p>}
         <select
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className="w-full text-xs px-3 py-2 rounded border border-[#D8D5CD] bg-[#FAF9F6] font-mono"
+          className="w-full text-xs px-3 py-2.5 rounded-lg border border-[#DCD6CA] bg-white font-mono"
         >
           {awbs.map((a) => (
             <option key={a.awb} value={a.awb}>
@@ -105,14 +105,14 @@ export const SimulateModal: React.FC<{
         <div className="flex justify-end gap-2 pt-2">
           <button
             onClick={onClose}
-            className="px-3 py-1.5 text-[13px] rounded border border-[#DCDAD3] text-[#3F4641] cursor-pointer"
+            className="px-3.5 py-1.5 text-[13px] rounded-lg border border-[#DCD6CA] bg-white text-[#41423B] cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={start}
             disabled={loading}
-            className="px-4 py-1.5 text-[13px] font-medium rounded bg-[#1E5640] text-white hover:bg-[#174432] disabled:opacity-50 cursor-pointer"
+            className="px-4 py-1.5 text-[13px] font-medium rounded-lg bg-[#1B4D3E] text-white hover:bg-[#143B2F] disabled:opacity-50 cursor-pointer"
           >
             {loading ? 'Opening…' : 'Open chat'}
           </button>
@@ -174,16 +174,16 @@ export const BrandConfigModal: React.FC<{
 
   return (
     <ModalShell open={open} onClose={onClose} title="Brand settings">
-      <div className="overflow-y-auto p-4 divide-y divide-[#F0EEE9]">
-        <p className="text-xs text-[#666E68] pb-3">
-          Choose how greetings sound and whether prepaid links are offered for new conversations.
+      <div className="overflow-y-auto p-5 divide-y divide-[#EFECE4]">
+        <p className="text-xs text-[#6C6B63] pb-3.5 leading-relaxed">
+          Adjust how greetings sound and whether prepaid UPI links are offered for each brand. Changes apply to new threads right away.
         </p>
-        {error && <p className="text-xs text-[#9E2A2B] py-2">{error}</p>}
+        {error && <p className="text-xs text-[#8E2F25] py-2">{error}</p>}
         {brands.map((b) => (
-          <div key={b.brand} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div key={b.brand} className="py-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[13px] font-semibold text-[#1C1F1D]">{b.brand}</div>
-              <div className="text-[11px] text-[#7D847E]">
+              <div className="text-[13.5px] font-semibold text-[#22241F]">{b.brand}</div>
+              <div className="text-[11px] text-[#838179]">
                 {b.support_phone} · {b.languages.join(', ')}
               </div>
             </div>
@@ -192,7 +192,7 @@ export const BrandConfigModal: React.FC<{
                 value={b.tone}
                 disabled={saving === b.brand}
                 onChange={(e) => updateTone(b, e.target.value as BrandConfig['tone'])}
-                className="text-xs px-2 py-1 rounded border border-[#D8D5CD] bg-white"
+                className="text-xs px-2.5 py-1 rounded-md border border-[#DCD6CA] bg-white"
               >
                 <option value="friendly">Friendly</option>
                 <option value="formal">Formal</option>
@@ -201,13 +201,13 @@ export const BrandConfigModal: React.FC<{
               <button
                 onClick={() => togglePrepaid(b)}
                 disabled={saving === b.brand}
-                className={`text-xs px-2.5 py-1 rounded border cursor-pointer ${
+                className={`text-xs px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
                   b.allowed_actions.includes('prepaid')
-                    ? 'border-[#1E5640] bg-[#EEF4F0] text-[#1E5640]'
-                    : 'border-[#DCDAD3] bg-[#F6F5F1] text-[#666E68]'
+                    ? 'border-[#1B4D3E] bg-[#ECF2EE] text-[#1B4D3E]'
+                    : 'border-[#DCD6CA] bg-[#F5F2EC] text-[#6C6B63]'
                 }`}
               >
-                Prepaid: {b.allowed_actions.includes('prepaid') ? 'On' : 'Off'}
+                Prepaid {b.allowed_actions.includes('prepaid') ? 'on' : 'off'}
               </button>
             </div>
           </div>
@@ -235,37 +235,35 @@ export const PromptAuditModal: React.FC<{ open: boolean; onClose: () => void }> 
 
   return (
     <ModalShell open={open} onClose={onClose} title="Privacy log">
-      <div className="overflow-y-auto p-4 space-y-3">
-        <p className="text-xs text-[#666E68] leading-relaxed">
-          Phone numbers, emails, customer names, house numbers, and pincodes are stripped before any external language model call is made.
+      <div className="overflow-y-auto p-5 space-y-3.5">
+        <p className="text-xs text-[#6C6B63] leading-relaxed">
+          Customer names, phone numbers, emails, house numbers, and pincodes are stripped automatically before any external model call.
         </p>
-        {loading && <p className="text-xs text-[#7D847E]">Loading…</p>}
-        {error && <p className="text-xs text-[#9E2A2B]">{error}</p>}
+        {loading && <p className="text-xs text-[#838179]">Loading…</p>}
+        {error && <p className="text-xs text-[#8E2F25]">{error}</p>}
         {!loading && !error && audits.length === 0 && (
-          <div className="rounded border border-dashed border-[#D8D5CD] bg-[#FAF9F6] p-5 text-center space-y-1">
-            <p className="text-[13px] font-medium text-[#2F3531]">No external model calls yet</p>
-            <p className="text-xs text-[#666E68]">
-              Everything has been handled directly by the built-in rules at ₹0 model cost.
+          <div className="rounded-lg border border-dashed border-[#DAD4C8] bg-[#F6F3ED] p-6 text-center space-y-1">
+            <p className="text-[13.5px] font-medium text-[#2F312B]">All clear — no external calls yet</p>
+            <p className="text-xs text-[#6C6B63]">
+              Every message so far was handled directly on your server at ₹0 model cost.
             </p>
           </div>
         )}
         {audits.map((a) => (
-          <div key={a.id} className="rounded border border-[#E4E2DC] bg-[#FAF9F6] p-3 space-y-1.5">
+          <div key={a.id} className="rounded-lg border border-[#E5E0D6] bg-white p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-mono font-medium text-[#1E5640]">{a.provider}</span>
-              <span className="text-[#7D847E]">
+              <span className="font-mono font-medium text-[#1B4D3E]">{a.provider}</span>
+              <span className="text-[#838179] num-tabular">
                 ₹{a.cost_inr.toFixed(2)} · {new Date(a.created_at).toLocaleString('en-IN')}
               </span>
             </div>
             {a.pii_redactions.length > 0 && (
-              <div className="text-[11px] text-[#5A615C]">
-                Removed: {a.pii_redactions.join(', ')}
-              </div>
+              <div className="text-[11px] text-[#5E5D55]">Removed: {a.pii_redactions.join(', ')}</div>
             )}
-            <pre className="text-[11px] font-mono bg-white border border-[#EAE8E2] rounded p-2 whitespace-pre-wrap break-words text-[#2F3531]">
+            <pre className="text-[11px] font-mono bg-[#F8F6F1] border border-[#ECE7DD] rounded p-2 whitespace-pre-wrap break-words text-[#2F312B]">
               {a.masked_prompt}
             </pre>
-            <div className="text-xs text-[#5A615C]">
+            <div className="text-xs text-[#5E5D55]">
               <span className="font-medium">Reply:</span> {a.response_preview}
             </div>
           </div>
@@ -290,40 +288,44 @@ export const EvalReportModal: React.FC<{ open: boolean; onClose: () => void }> =
 
   return (
     <ModalShell open={open} onClose={onClose} maxWidth="max-w-2xl" title="300-conversation test report">
-      <div className="overflow-y-auto p-4 space-y-4">
-        {error && <p className="text-xs text-[#9E2A2B]">{error}</p>}
+      <div className="overflow-y-auto p-5 space-y-4">
+        {error && <p className="text-xs text-[#8E2F25]">{error}</p>}
         {report && (
           <>
-            <div className="grid grid-cols-3 divide-x divide-[#ECEAE4] border border-[#E4E2DC] rounded bg-[#FAF9F6]">
-              <div className="p-3">
-                <div className="text-[11px] text-[#666E68]">Accuracy</div>
-                <div className="text-2xl font-semibold text-[#1E5640]">{report.accuracy_pct}%</div>
-                <div className="text-[11px] text-[#7D847E]">
+            <div className="grid grid-cols-3 divide-x divide-[#ECE7DD] border border-[#E5E0D6] rounded-lg bg-[#F8F6F1]">
+              <div className="p-3.5">
+                <div className="text-[11px] text-[#6C6B63]">Accuracy</div>
+                <div className="font-display num-tabular text-2xl font-medium text-[#1B4D3E]">
+                  {report.accuracy_pct}%
+                </div>
+                <div className="text-[11px] text-[#838179]">
                   {report.passed} of {report.total} passed
                 </div>
               </div>
-              <div className="p-3">
-                <div className="text-[11px] text-[#666E68]">Cost / rescue</div>
-                <div className="text-2xl font-semibold text-[#1E5640]">₹{report.avg_cost_per_rescued_inr.toFixed(2)}</div>
-                <div className="text-[11px] text-[#7D847E]">Budget ₹10.00</div>
+              <div className="p-3.5">
+                <div className="text-[11px] text-[#6C6B63]">Cost / rescue</div>
+                <div className="font-display num-tabular text-2xl font-medium text-[#1B4D3E]">
+                  ₹{report.avg_cost_per_rescued_inr.toFixed(2)}
+                </div>
+                <div className="text-[11px] text-[#838179]">budget ₹10.00</div>
               </div>
-              <div className="p-3">
-                <div className="text-[11px] text-[#666E68]">Est. freight saved</div>
-                <div className="text-2xl font-semibold text-[#1C1F1D]">
+              <div className="p-3.5">
+                <div className="text-[11px] text-[#6C6B63]">Est. freight saved</div>
+                <div className="font-display num-tabular text-2xl font-medium text-[#22241F]">
                   ₹{report.rto_saved_estimate_inr.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-[#7D847E]">{report.rescued_count} parcels</div>
+                <div className="text-[11px] text-[#838179]">{report.rescued_count} parcels</div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-6">
               <div>
-                <h4 className="text-xs font-semibold text-[#2F3531] mb-2">By language</h4>
-                <div className="divide-y divide-[#F0EEE9]">
+                <h4 className="text-xs font-semibold text-[#2F312B] mb-2">By language</h4>
+                <div className="divide-y divide-[#EFECE4]">
                   {Object.entries(report.by_language).map(([lang, s]) => (
                     <div key={lang} className="flex justify-between text-xs py-1.5">
-                      <span className="font-mono text-[#3F4641]">{lang}</span>
-                      <span className="text-[#1E5640] font-medium">
+                      <span className="font-mono text-[#43443C]">{lang}</span>
+                      <span className="text-[#1B4D3E] font-medium num-tabular">
                         {s.passed}/{s.total} ({s.accuracy_pct}%)
                       </span>
                     </div>
@@ -331,12 +333,12 @@ export const EvalReportModal: React.FC<{ open: boolean; onClose: () => void }> =
                 </div>
               </div>
               <div>
-                <h4 className="text-xs font-semibold text-[#2F3531] mb-2">By outcome</h4>
-                <div className="divide-y divide-[#F0EEE9]">
+                <h4 className="text-xs font-semibold text-[#2F312B] mb-2">By outcome</h4>
+                <div className="divide-y divide-[#EFECE4]">
                   {Object.entries(report.by_action).map(([act, s]) => (
                     <div key={act} className="flex justify-between text-xs py-1.5">
-                      <span className="font-mono text-[#3F4641]">{act}</span>
-                      <span className="text-[#1E5640] font-medium">
+                      <span className="font-mono text-[#43443C]">{act}</span>
+                      <span className="text-[#1B4D3E] font-medium num-tabular">
                         {s.passed}/{s.total} ({s.accuracy_pct}%)
                       </span>
                     </div>
@@ -347,8 +349,8 @@ export const EvalReportModal: React.FC<{ open: boolean; onClose: () => void }> =
 
             {report.failures.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold text-[#9E2A2B] mb-1">Failures ({report.failures.length})</h4>
-                <div className="space-y-1 text-[11px] font-mono bg-[#FBF2F2] p-2.5 rounded">
+                <h4 className="text-xs font-semibold text-[#8E2F25] mb-1">Failures ({report.failures.length})</h4>
+                <div className="space-y-1 text-[11px] font-mono bg-[#F8EAE7] p-2.5 rounded-md">
                   {report.failures.slice(0, 5).map((f) => (
                     <div key={f.id}>
                       {f.id} ({f.language}): expected {f.expected}, got {f.actual}

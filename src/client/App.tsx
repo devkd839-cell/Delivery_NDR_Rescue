@@ -113,7 +113,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    showToast(`Switched to ${name}`);
+    showToast(`Signed in as ${name}`);
   };
 
   const handleSendCustomer = async (text: string) => {
@@ -148,7 +148,7 @@ export default function App() {
       const res = await api.toggleTakeover(selectedId, active, operatorLabel);
       setSelectedConv(res.conversation);
       setTimeline(res.timeline);
-      showToast(active ? `You have this chat now, ${operatorName}.` : 'Auto-reply resumed.');
+      showToast(active ? `You’ve got this chat, ${operatorName}.` : 'Handed back to auto-reply.');
       await refreshList();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not switch mode', 'err');
@@ -170,41 +170,56 @@ export default function App() {
   const handleRunReminders = async () => {
     try {
       const res = await api.runReminders();
-      showToast(`${res.reminded} reminded · ${res.escalated} sent to desk`);
+      showToast(`${res.reminded} reminded · ${res.escalated} passed to desk`);
       await refreshList();
       if (selectedId) await refreshDetail(selectedId);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Reminder sweep failed', 'err');
+      showToast(e instanceof Error ? e.message : 'Could not send reminders', 'err');
     }
   };
 
+  const savedToday = metrics ? ` · ${metrics.rescued} saved` : '';
+
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#F6F5F1]">
+    <div className="h-screen flex flex-col overflow-hidden bg-[#F6F3ED]">
       {/* Top bar */}
-      <header className="px-4 py-2.5 bg-white border-b border-[#E4E2DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-[16px] font-bold tracking-[-0.015em] text-[#1C1F1D]">Dellivery</h1>
-          <span className="text-xs text-[#7D847E]">
-            {shiftGreeting(operatorName)} · Gurugram NDR Desk · {tmsMode}
-          </span>
+      <header className="px-4 py-2.5 bg-[#FCFBF8] border-b border-[#E5E0D6] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3">
+          <div
+            className="w-7 h-7 rounded-md bg-[#1B4D3E] text-[#FCFBF8] flex items-center justify-center font-display text-[17px] font-semibold leading-none select-none"
+            aria-hidden="true"
+          >
+            d.
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#22241F]">
+                Dellivery
+              </h1>
+              <span className="text-[11px] text-[#838179]">NDR Desk · {tmsMode}</span>
+            </div>
+            <p className="text-xs text-[#6C6B63] leading-tight">
+              {shiftGreeting(operatorName)} · Gurugram shift{savedToday}
+            </p>
+          </div>
         </div>
 
-        <nav className="flex flex-wrap items-center gap-3 text-xs">
+        <nav className="flex flex-wrap items-center gap-3.5 text-xs">
           <button
             onClick={() => setAuditOpen(true)}
-            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+            className="text-[#56554E] hover:text-[#1B4D3E] transition-colors cursor-pointer"
           >
             Privacy log
           </button>
           <button
             onClick={() => setEvalOpen(true)}
-            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+            className="text-[#56554E] hover:text-[#1B4D3E] transition-colors cursor-pointer"
           >
             Test report
           </button>
           <button
             onClick={() => setBrandsOpen(true)}
-            className="text-[#4F5651] hover:text-[#1C1F1D] cursor-pointer"
+            className="text-[#56554E] hover:text-[#1B4D3E] transition-colors cursor-pointer"
           >
             Brands
           </button>
@@ -212,7 +227,7 @@ export default function App() {
             value={operatorName}
             onChange={(e) => handleOperatorChange(e.target.value)}
             aria-label="Operator"
-            className="text-xs px-2 py-1 rounded border border-[#DCDAD3] bg-[#FAF9F6] text-[#2F3531] cursor-pointer"
+            className="text-xs px-2.5 py-1.5 rounded-md border border-[#DFDAD0] bg-white text-[#2F312B] cursor-pointer"
           >
             {OPERATORS.map((op) => (
               <option key={op} value={op}>
@@ -222,26 +237,26 @@ export default function App() {
           </select>
           <button
             onClick={() => void refreshList()}
-            title="Refresh"
-            aria-label="Refresh"
-            className="p-1.5 rounded border border-[#DCDAD3] bg-white hover:bg-[#F6F5F1] text-[#4F5651] cursor-pointer"
+            title="Refresh queue"
+            aria-label="Refresh queue"
+            className="p-1.5 rounded-md border border-[#DFDAD0] bg-white hover:bg-[#F5F2EC] text-[#56554E] transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setSimOpen(true)}
-            className="font-medium px-3 py-1.5 rounded bg-[#1E5640] text-white hover:bg-[#174432] cursor-pointer"
+            className="font-medium px-3.5 py-1.5 rounded-md bg-[#1B4D3E] text-white hover:bg-[#143B2F] transition-colors cursor-pointer"
           >
             New test chat
           </button>
         </nav>
       </header>
 
-      {/* Metrics */}
+      {/* Metrics strip */}
       <OpsMetricsBar metrics={metrics} />
 
       {/* 3-pane workspace */}
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[295px_minmax(0,1fr)_295px] min-h-0 overflow-hidden">
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[305px_minmax(0,1fr)_295px] min-h-0 overflow-hidden">
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}
@@ -281,8 +296,8 @@ export default function App() {
 
       {toast && (
         <div
-          className={`fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded text-xs text-white shadow-md quiet-enter ${
-            toast.kind === 'err' ? 'bg-[#8F2425]' : 'bg-[#222624]'
+          className={`fixed bottom-4 right-4 z-50 px-4 py-2 rounded-lg text-xs text-white shadow-lg quiet-enter ${
+            toast.kind === 'err' ? 'bg-[#8E2F25]' : 'bg-[#262823]'
           }`}
         >
           {toast.msg}

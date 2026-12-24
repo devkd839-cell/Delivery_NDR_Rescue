@@ -3,30 +3,51 @@ import { Search } from 'lucide-react';
 import type { Conversation } from '../types';
 
 const STATUS_META: Record<string, { label: string; dot: string; text: string }> = {
-  active: { label: 'Open', dot: 'bg-[#3B6EA5]', text: 'text-[#315C8A]' },
-  awaiting_confirmation: { label: 'Confirming', dot: 'bg-[#B7791F]', text: 'text-[#8A5A1A]' },
-  reminder_sent: { label: 'Reminded', dot: 'bg-[#C05621]', text: 'text-[#9C4221]' },
-  resolved_rescued: { label: 'Saved', dot: 'bg-[#1E5640]', text: 'text-[#1E5640]' },
-  resolved_rto: { label: 'RTO', dot: 'bg-[#9E2A2B]', text: 'text-[#9E2A2B]' },
-  escalated_human: { label: 'With desk', dot: 'bg-[#6E5A3E]', text: 'text-[#6E5A3E]' },
-  opted_out: { label: 'Stopped', dot: 'bg-[#7A7F7B]', text: 'text-[#5A615C]' },
-  closed_polite: { label: 'Closed', dot: 'bg-[#8C918D]', text: 'text-[#5A615C]' },
+  active: { label: 'Open', dot: 'bg-[#3C6E9C]', text: 'text-[#315B82]' },
+  awaiting_confirmation: { label: 'Confirming', dot: 'bg-[#B87D3B]', text: 'text-[#8C5B24]' },
+  reminder_sent: { label: 'Reminded', dot: 'bg-[#B85D3B]', text: 'text-[#964729]' },
+  resolved_rescued: { label: 'Saved', dot: 'bg-[#2C6E57]', text: 'text-[#1B4D3E]' },
+  resolved_rto: { label: 'RTO', dot: 'bg-[#A63A2E]', text: 'text-[#8E2F25]' },
+  escalated_human: { label: 'With desk', dot: 'bg-[#7A5E3E]', text: 'text-[#664D31]' },
+  opted_out: { label: 'Stopped', dot: 'bg-[#8C8A82]', text: 'text-[#63615B]' },
+  closed_polite: { label: 'Closed', dot: 'bg-[#9C9991]', text: 'text-[#63615B]' },
 };
 
 const LANG_LABEL: Record<string, string> = {
-  en: 'English',
+  en: 'EN',
   hinglish: 'Hinglish',
-  hi: 'Hindi',
-  ta: 'Tamil',
+  hi: 'हिंदी',
+  ta: 'தமிழ்',
 };
 
 const REASON_SHORT: Record<string, string> = {
   CUSTOMER_NOT_REACHABLE: 'Unreachable',
   ADDRESS_ISSUE: 'Wrong address',
   FUTURE_DELIVERY_REQUESTED: 'Later date',
-  CUSTOMER_REFUSED: 'Refused / not ordered',
+  CUSTOMER_REFUSED: 'Refused',
   COD_NOT_READY: 'Cash not ready',
 };
+
+// Soft earth-toned avatar swatches — warm, calm, never neon
+const AVATAR_SWATCHES = [
+  'bg-[#E4ECE7] text-[#1B4D3E]',
+  'bg-[#F4E7DF] text-[#8E4326]',
+  'bg-[#EFEAD9] text-[#6B572A]',
+  'bg-[#E4E8EE] text-[#35506B]',
+  'bg-[#EDE4E7] text-[#6E3B4A]',
+  'bg-[#E9EAE0] text-[#4E5734]',
+];
+
+export function customerInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+}
+
+export function customerSwatch(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return AVATAR_SWATCHES[Math.abs(hash) % AVATAR_SWATCHES.length];
+}
 
 function relativeTime(iso: string) {
   const diffMin = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -35,10 +56,6 @@ function relativeTime(iso: string) {
   const diffHr = Math.round(diffMin / 60);
   if (diffHr < 24) return `${diffHr}h`;
   return `${Math.round(diffHr / 24)}d`;
-}
-
-function maskPhone(p: string) {
-  return p.length >= 4 ? `•••• ${p.slice(-4)}` : p;
 }
 
 interface Props {
@@ -81,18 +98,18 @@ export const ConversationList: React.FC<Props> = ({
   };
 
   return (
-    <aside className="flex flex-col border-r border-[#E4E2DC] bg-white h-full overflow-hidden">
-      <div className="p-3 border-b border-[#ECEAE4] space-y-2">
+    <aside className="flex flex-col border-r border-[#E5E0D6] bg-[#FCFBF8] h-full overflow-hidden">
+      <div className="p-3.5 border-b border-[#ECE7DD] space-y-2.5">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#1C1F1D]">
-            Queue <span className="font-normal text-[#7D847E]">({conversations.length})</span>
+          <span className="font-semibold text-[#22241F]">
+            Today’s queue <span className="font-normal text-[#838179]">· {conversations.length}</span>
           </span>
           <div className="flex items-center gap-2.5">
             {hasFilters && (
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="text-[11px] text-[#5A615C] hover:text-[#1C1F1D] underline underline-offset-2 cursor-pointer"
+                className="text-[11px] text-[#6C6B63] hover:text-[#22241F] underline underline-offset-2 cursor-pointer"
               >
                 Clear
               </button>
@@ -101,8 +118,8 @@ export const ConversationList: React.FC<Props> = ({
               type="button"
               onClick={handleSweep}
               disabled={sweeping}
-              title="Send a single follow-up reminder to quiet threads"
-              className="text-[11px] text-[#1E5640] hover:underline underline-offset-2 disabled:opacity-50 cursor-pointer"
+              title="Send one gentle reminder to quiet threads"
+              className="text-[11px] font-medium text-[#1B4D3E] hover:underline underline-offset-2 disabled:opacity-50 cursor-pointer"
             >
               {sweeping ? 'Sending…' : 'Send reminders'}
             </button>
@@ -110,13 +127,13 @@ export const ConversationList: React.FC<Props> = ({
         </div>
 
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#888F8A] absolute left-2.5 top-2" />
+          <Search className="w-3.5 h-3.5 text-[#908E86] absolute left-2.5 top-[9px]" />
           <input
             type="text"
             value={filters.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            placeholder="Find AWB, brand, or city"
-            className="w-full pl-8 pr-2.5 py-1.5 text-[13px] rounded border border-[#DFDDD6] bg-[#FAF9F6] placeholder:text-[#929894] focus:outline-none focus:border-[#1E5640]"
+            placeholder="Search name, AWB, or city"
+            className="w-full pl-8 pr-3 py-1.5 text-[13px] rounded-lg border border-[#E0DBD0] bg-white placeholder:text-[#9D9A92] focus:outline-none focus:border-[#1B4D3E] transition-colors"
           />
         </div>
 
@@ -124,7 +141,7 @@ export const ConversationList: React.FC<Props> = ({
           <select
             value={filters.status}
             onChange={(e) => onFilterChange({ status: e.target.value })}
-            className="text-xs px-2 py-1 rounded border border-[#DFDDD6] bg-white text-[#2F3531] focus:outline-none focus:border-[#1E5640]"
+            className="text-xs px-2 py-1.5 rounded-md border border-[#E0DBD0] bg-white text-[#353730] focus:outline-none focus:border-[#1B4D3E]"
           >
             <option value="all">Any status</option>
             <option value="resolved_rescued">Saved</option>
@@ -139,7 +156,7 @@ export const ConversationList: React.FC<Props> = ({
           <select
             value={filters.reason}
             onChange={(e) => onFilterChange({ reason: e.target.value })}
-            className="text-xs px-2 py-1 rounded border border-[#DFDDD6] bg-white text-[#2F3531] focus:outline-none focus:border-[#1E5640]"
+            className="text-xs px-2 py-1.5 rounded-md border border-[#E0DBD0] bg-white text-[#353730] focus:outline-none focus:border-[#1B4D3E]"
           >
             <option value="all">Any reason</option>
             <option value="CUSTOMER_NOT_REACHABLE">Unreachable</option>
@@ -151,18 +168,18 @@ export const ConversationList: React.FC<Props> = ({
           <select
             value={filters.language}
             onChange={(e) => onFilterChange({ language: e.target.value })}
-            className="text-xs px-2 py-1 rounded border border-[#DFDDD6] bg-white text-[#2F3531] focus:outline-none focus:border-[#1E5640]"
+            className="text-xs px-2 py-1.5 rounded-md border border-[#E0DBD0] bg-white text-[#353730] focus:outline-none focus:border-[#1B4D3E]"
           >
             <option value="all">Any language</option>
             <option value="en">English</option>
             <option value="hinglish">Hinglish</option>
-            <option value="hi">Hindi</option>
-            <option value="ta">Tamil</option>
+            <option value="hi">Hindi (हिंदी)</option>
+            <option value="ta">Tamil (தமிழ்)</option>
           </select>
           <select
             value={filters.brand}
             onChange={(e) => onFilterChange({ brand: e.target.value })}
-            className="text-xs px-2 py-1 rounded border border-[#DFDDD6] bg-white text-[#2F3531] focus:outline-none focus:border-[#1E5640]"
+            className="text-xs px-2 py-1.5 rounded-md border border-[#E0DBD0] bg-white text-[#353730] focus:outline-none focus:border-[#1B4D3E]"
           >
             <option value="all">Any brand</option>
             {brands.map((b) => (
@@ -174,17 +191,18 @@ export const ConversationList: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto divide-y divide-[#F0EEE9]">
+      <div className="flex-1 overflow-y-auto divide-y divide-[#F0ECE3]">
         {conversations.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
-            <p className="text-[13px] text-[#666E68]">Nothing matches those filters.</p>
+          <div className="p-8 text-center space-y-2">
+            <p className="text-[13px] font-medium text-[#3B3D36]">Quiet here right now</p>
+            <p className="text-xs text-[#838179]">No deliveries match those filters.</p>
             {hasFilters && (
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="text-xs text-[#1E5640] underline underline-offset-2 cursor-pointer"
+                className="mt-1 text-xs font-medium text-[#1B4D3E] underline underline-offset-2 cursor-pointer"
               >
-                Show everything
+                Show every conversation
               </button>
             )}
           </div>
@@ -196,42 +214,48 @@ export const ConversationList: React.FC<Props> = ({
               <button
                 key={c.id}
                 onClick={() => onSelect(c.id)}
-                className={`w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${
+                className={`w-full text-left px-3.5 py-3 transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
                   isSelected
-                    ? 'bg-[#F1F5F2] border-l-2 border-l-[#1E5640]'
-                    : 'hover:bg-[#FAF9F6] border-l-2 border-l-transparent'
+                    ? 'bg-[#F0F4F0] border-l-[3px] border-l-[#1B4D3E]'
+                    : 'hover:bg-[#F7F4EE] border-l-[3px] border-l-transparent'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-[#1C1F1D] truncate">
-                    {c.ndr_payload.customer.name}
-                  </span>
-                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium shrink-0 ${st.text}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
-                    {st.label}
-                  </span>
+                <div
+                  className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[11px] font-semibold mt-0.5 ${customerSwatch(
+                    c.ndr_payload.customer.name,
+                  )}`}
+                >
+                  {customerInitials(c.ndr_payload.customer.name)}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 mt-0.5 text-xs text-[#5A615C]">
-                  <span className="truncate">
-                    {c.brand} · {REASON_SHORT[c.reason_code] || c.reason_code}
-                  </span>
-                  <span className="shrink-0">₹{c.ndr_payload.cod_amount}</span>
-                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[#22241F] truncate">
+                      {c.ndr_payload.customer.name}
+                    </span>
+                    <span className="text-[11px] text-[#8E8C84] shrink-0 num-tabular">
+                      {relativeTime(c.updated_at)}
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 mt-1 text-[11px] text-[#7D847E]">
-                  <span className="font-mono truncate">{c.awb}</span>
-                  <span className="shrink-0">
-                    {c.attempt_no >= 2 ? '2nd try · ' : ''}
-                    {LANG_LABEL[c.language] || c.language} · {relativeTime(c.updated_at)}
-                  </span>
-                </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5 text-xs text-[#5E5D55]">
+                    <span className="truncate">
+                      {c.brand} · {REASON_SHORT[c.reason_code] || c.reason_code}
+                    </span>
+                    <span className="shrink-0 num-tabular text-[#4A4942]">₹{c.ndr_payload.cod_amount}</span>
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 mt-0.5 text-[11px] text-[#8D948E]">
-                  <span className="truncate">
-                    {c.ndr_payload.address.city} · {maskPhone(c.ndr_payload.customer.phone)}
-                  </span>
-                  {c.takeover_active && <span className="text-[#6E5A3E] font-medium">Manual</span>}
+                  <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
+                    <span className={`inline-flex items-center gap-1.5 font-medium ${st.text}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                      {st.label}
+                      {c.takeover_active && <span className="text-[#7A5E3E] font-normal">· manual</span>}
+                    </span>
+                    <span className="text-[#85837B] shrink-0">
+                      {c.attempt_no >= 2 && <span className="text-[#B85D3B] font-medium">2nd try · </span>}
+                      {LANG_LABEL[c.language] || c.language}
+                    </span>
+                  </div>
                 </div>
               </button>
             );
