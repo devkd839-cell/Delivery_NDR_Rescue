@@ -4,6 +4,8 @@ An AI-assisted WhatsApp-style NDR rescue agent, resilient TMS integration, and o
 
 It reaches failed COD deliveries in **English, Hinglish, Hindi (Devanagari), and Tamil script**, validates slots and pincodes, confirms every action before writing back **idempotently** to the TMS, masks PII before any LLM call, and gives the Gurugram ops desk full visibility with one-click human takeover.
 
+**Live Deployment:** https://dellivery-ndr-rescue-15zb.onrender.com (Ops Console + `/api/health` + `/api/eval/*` hooks enabled)
+
 ---
 
 ## Documentation
