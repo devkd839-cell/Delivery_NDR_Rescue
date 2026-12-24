@@ -210,7 +210,10 @@ function parseAddressDetails(text: string): ParsedAddress {
     /\b(?:landmark|lm|near|opp(?:osite)?\.?|behind|beside|next\s+to|in\s+front\s+of|close\s+to)\s*(?:is\s*)?[:=-]?\s*([^,.;\n।]+)/i,
   );
   if (lmEn) {
-    const candidate = lmEn[1].replace(/\s*(?:pin|pincode|pin\s*code|पिनकोड|பின்கோடு).*$/i, '').trim();
+    const candidate = lmEn[1]
+      .replace(/^(?:near|opp(?:osite)?\.?|behind|beside|next\s+to|in\s+front\s+of|close\s+to)\s+/i, '')
+      .replace(/\s*(?:pin|pincode|pin\s*code|पिनकोड|பின்கோடு).*$/i, '')
+      .trim();
     if (candidate.length >= 2) {
       result.landmark = candidate;
     }
@@ -227,7 +230,7 @@ function parseAddressDetails(text: string): ParsedAddress {
 
   // Clean prefix phrases to isolate line1
   let cleaned = text
-    .replace(/^(?:the\s+address\s+is\s+wrong\.?|address\s+galat\s+hai\.?|ghar\s+ka\s+number\s+missing\s+tha\.?|house\s+no\s+is\s+missing\.?\s*full\s+address:|full\s+address:|पता\s+गलत\s+है[।.]?|முகவரி\s+தவறு\.)\s*/i, '')
+    .replace(/^(?:the\s+address\s+is\s+wrong\.?|address\s+galat\s+hai\.?|ghar\s+ka\s+number\s+missing\s+tha\.?|house\s+no\s+is\s+missing\.?\s*full\s+address:|full\s+address:|(?:please\s+)?(?:change|update|edit|correct)\s+(?:my\s+|the\s+)?(?:delivery\s+)?address\s*[:=-]?|(?:my\s+)?(?:new|updated|correct)\s+address(?:\s+is)?\s*[:=-]?|पता\s+गलत\s+है[।.]?|முகவரி\s+தவறு\.)\s*/i, '')
     .trim();
 
   // Strip landmark & pincode suffix from line1
@@ -684,6 +687,12 @@ export class NdrAgent {
               },
               { apiKey: conv.tms_api_key || undefined, conversationId: conv.id },
             );
+            conv.ndr_payload.address = {
+              line1: outcome.line1!,
+              landmark: outcome.landmark || '',
+              city: outcome.city || lookupLocalPincode(outcome.pincode!).city || conv.ndr_payload.address.city,
+              pincode: outcome.pincode!,
+            };
             conv.status = 'resolved_rescued';
           } else if (outcome.action === 'prepaid') {
             writeRes = await this.tmsClient.switchToPrepaid(conv.awb, conv.ndr_payload.cod_amount, {
@@ -691,6 +700,7 @@ export class NdrAgent {
               conversationId: conv.id,
             });
             conv.tms_payment_link = writeRes.payment_link || null;
+            conv.ndr_payload.payment_mode = 'PREPAID';
             conv.status = 'resolved_rescued';
           } else {
             writeRes = await this.tmsClient.confirmRto(
@@ -787,11 +797,14 @@ export class NdrAgent {
         .trim();
 
       const isJustPincodeReply = /^\s*(?:sorry[, ]*)?(?:pincode|pin|it'?s)?\s*[:=-]?\s*\d{4,7}\s*(?:hai|he)?[!.। ]*$/i.test(text);
+      const isIntentOnly = /^(?:please\s+)?(?:change|update|edit|correct)\s+(?:my\s+|the\s+)?(?:delivery\s+)?address[!.।, :=-]*$/i.test(
+        strippedLandmark,
+      );
       const isSkipOrGreeting = /^(?:hi|hello|hey|ok|okay|haan|yes|no|nahi|sorry|thanks|thank\s+you|\?+)[!.। ]*$/i.test(
         strippedLandmark,
       );
 
-      if (!isJustPincodeReply && !isSkipOrGreeting && strippedLandmark.length >= 2) {
+      if (!isJustPincodeReply && !isIntentOnly && !isSkipOrGreeting && strippedLandmark.length >= 2) {
         parsedAddr.landmark = strippedLandmark;
         // Don't overwrite the saved street address with a landmark-only follow-up
         parsedAddr.line1 = undefined;

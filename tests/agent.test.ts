@@ -179,3 +179,57 @@ test('Accepts valid Indian pincodes outside the original 14 metro prefixes while
   assert.equal(lookupLocalPincode('000000').serviceable, false);
   assert.equal(lookupLocalPincode('110099').serviceable, false);
 });
+
+test('Confirmed address update refreshes displayed city/pincode and strips "change delivery address" prefix', async () => {
+  const ctx = createApp({
+    dbPath: ':memory:',
+    useMockTms: true,
+    mockErrorRate500: 0,
+    mockDropWriteRate: 0,
+  });
+
+  const server = http.createServer(ctx.app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const { TmsClient } = await import('../src/server/tmsClient.js');
+  const { NdrAgent } = await import('../src/server/agent.js');
+  const localTms = new TmsClient({ baseUrl: base, apiKey: 'eval-test', store: ctx.store, rateLimitPerMin: 100 });
+  const localAgent = new NdrAgent(ctx.store, localTms);
+  Object.assign(ctx.agent, localAgent);
+  Object.assign(ctx.tmsClient, localTms);
+
+  try {
+    const ndr = ctx.mockTmsState!.ndrs.find((n) => n.reason_code === 'ADDRESS_ISSUE')!;
+    const start = await fetch(`${base}/api/eval/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ awb: ndr.awb, tms_api_key: 'eval-key' }),
+    });
+    const { conversation_id } = (await start.json()) as { conversation_id: string };
+
+    await fetch(`${base}/api/eval/conversations/${conversation_id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: 'change delivery address : Landmark: Near Adinath Appartment, D-1 Kendriya Vihar appartment, 752054',
+      }),
+    });
+
+    await fetch(`${base}/api/eval/conversations/${conversation_id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'yes' }),
+    });
+
+    const detail = ctx.store.getConversation(conversation_id)!;
+    assert.equal(detail.ndr_payload.address.city, 'Bhubaneswar');
+    assert.equal(detail.ndr_payload.address.pincode, '752054');
+    assert.equal(detail.ndr_payload.address.landmark, 'Adinath Appartment');
+    assert.equal(detail.ndr_payload.address.line1.toLowerCase().includes('change delivery address'), false);
+  } finally {
+    ctx.store.close();
+    server.close();
+  }
+});
