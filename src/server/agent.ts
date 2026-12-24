@@ -193,8 +193,11 @@ function parseAddressDetails(text: string): ParsedAddress {
   if (pinLabelMatch) {
     result.pincode = pinLabelMatch[1];
   } else {
+    const standaloneDigits = text.trim().match(/^(\d{4,7})[.\s।]*$/);
     const trailingDigits = text.match(/(?:,\s*|\s)(\d{5,6})[.\s।]*$/);
-    if (trailingDigits) {
+    if (standaloneDigits) {
+      result.pincode = standaloneDigits[1];
+    } else if (trailingDigits) {
       result.pincode = trailingDigits[1];
     } else {
       const sixDigit = text.match(/\b([1-8]\d{5})\b/);

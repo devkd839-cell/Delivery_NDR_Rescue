@@ -165,3 +165,17 @@ test('Accepts plain landmark follow-ups like college, apartment, or ATM name wit
     server.close();
   }
 });
+
+test('Accepts valid Indian pincodes outside the original 14 metro prefixes while rejecting invalid ones', async () => {
+  const { lookupLocalPincode } = await import('../src/server/pincode.js');
+
+  for (const validPin of ['208001', '751001', '682001', '452001', '834001', '144001', '175001']) {
+    const info = lookupLocalPincode(validPin);
+    assert.equal(info.serviceable, true, `Expected valid Indian pincode ${validPin} to be serviceable`);
+  }
+
+  assert.equal(lookupLocalPincode('41102').serviceable, false);
+  assert.equal(lookupLocalPincode('900001').serviceable, false);
+  assert.equal(lookupLocalPincode('000000').serviceable, false);
+  assert.equal(lookupLocalPincode('110099').serviceable, false);
+});
