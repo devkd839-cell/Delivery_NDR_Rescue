@@ -105,3 +105,63 @@ test('Exact automated eval hooks contract works end-to-end with pincode rejectio
     server.close();
   }
 });
+
+test('Accepts plain landmark follow-ups like college, apartment, or ATM name without repeating question', async () => {
+  const ctx = createApp({
+    dbPath: ':memory:',
+    useMockTms: true,
+    mockErrorRate500: 0,
+    mockDropWriteRate: 0,
+  });
+
+  const server = http.createServer(ctx.app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const { TmsClient } = await import('../src/server/tmsClient.js');
+  const { NdrAgent } = await import('../src/server/agent.js');
+  const localTms = new TmsClient({ baseUrl: base, apiKey: 'eval-test', store: ctx.store, rateLimitPerMin: 100 });
+  const localAgent = new NdrAgent(ctx.store, localTms);
+  Object.assign(ctx.agent, localAgent);
+  Object.assign(ctx.tmsClient, localTms);
+
+  try {
+    const addrNdrs = ctx.mockTmsState!.ndrs.filter((n) => n.reason_code === 'ADDRESS_ISSUE');
+    const samples = ['VIT College', 'Shanti Apartments', 'HDFC ATM'];
+
+    for (let i = 0; i < samples.length; i++) {
+      const ndr = addrNdrs[i]!;
+      const start = await fetch(`${base}/api/eval/conversations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ awb: ndr.awb, tms_api_key: 'eval-key' }),
+      });
+      const startData = (await start.json()) as { conversation_id: string };
+
+      const t1 = await fetch(`${base}/api/eval/conversations/${startData.conversation_id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Flat 302, Green Park Road, 411021' }),
+      });
+      const d1 = (await t1.json()) as { messages: Array<{ text: string }> };
+      assert.match(d1.messages[0].text, /landmark|लैंडमार्क|அடையாள/i);
+
+      const t2 = await fetch(`${base}/api/eval/conversations/${startData.conversation_id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: samples[i] }),
+      });
+      const d2 = (await t2.json()) as { messages: Array<{ text: string }> };
+      assert.ok(
+        d2.messages[0].text.includes(samples[i]),
+        `Expected confirmation containing "${samples[i]}", got: ${d2.messages[0].text}`,
+      );
+      assert.match(d2.messages[0].text, /Flat 302, Green Park Road/, 'Must preserve original house/street address');
+      assert.match(d2.messages[0].text, /confirm|पुष्टि|உறுதி/i, 'Must advance to confirmation instead of re-asking landmark');
+    }
+  } finally {
+    ctx.store.close();
+    server.close();
+  }
+});

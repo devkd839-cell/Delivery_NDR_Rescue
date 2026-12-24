@@ -202,14 +202,24 @@ function parseAddressDetails(text: string): ParsedAddress {
     }
   }
 
-  // Extract landmark in EN / Hinglish / HI / TA
-  const lmEn = text.match(/(?:landmark|near|opp(?:osite)?|behind|beside)\s+([^,.;\n।]+)/i);
+  // Extract landmark in EN / Hinglish / HI / TA (handles with or without leading comma, colon, "next to", "in front of", etc.)
+  const lmEn = text.match(
+    /\b(?:landmark|lm|near|opp(?:osite)?\.?|behind|beside|next\s+to|in\s+front\s+of|close\s+to)\s*(?:is\s*)?[:=-]?\s*([^,.;\n।]+)/i,
+  );
   if (lmEn) {
-    result.landmark = lmEn[1].replace(/\s*(?:pin|pincode|पिनकोड|பின்கோடு).*$/i, '').trim();
+    const candidate = lmEn[1].replace(/\s*(?:pin|pincode|pin\s*code|पिनकोड|பின்கோடு).*$/i, '').trim();
+    if (candidate.length >= 2) {
+      result.landmark = candidate;
+    }
   }
-  const lmHi = text.match(/,\s*([^,.;\n।]+?)\s+(?:ke\s+paas|के\s+पास|அருகில்)/i);
+  const lmHi = text.match(/(?:^|,\s*|\s)([^,.;\n।]+?)\s+(?:ke\s+paas|ke\s+samne|ke\s+peeche|के\s+पास|के\s+सामने|के\s+पीछे|அருகில்)/i);
   if (lmHi) {
-    result.landmark = lmHi[1].trim();
+    const candidate = lmHi[1]
+      .replace(/^(?:flat|house|plot|apt|apartment|room|h\.?\s*no\.?)\s*[-#:]?\s*[A-Za-z0-9\/-]+,?\s*/i, '')
+      .trim();
+    if (candidate.length >= 2) {
+      result.landmark = candidate;
+    }
   }
 
   // Clean prefix phrases to isolate line1
@@ -219,8 +229,8 @@ function parseAddressDetails(text: string): ParsedAddress {
 
   // Strip landmark & pincode suffix from line1
   cleaned = cleaned
-    .replace(/,?\s*(?:landmark|near|opp(?:osite)?|behind|beside)\s+[^,.;\n।]+/gi, '')
-    .replace(/,?\s*[^,.;\n।]+?\s+(?:ke\s+paas|के\s+पास|அருகில்)/gi, '')
+    .replace(/,?\s*\b(?:landmark|lm|near|opp(?:osite)?\.?|behind|beside|next\s+to|in\s+front\s+of|close\s+to)\s*(?:is\s*)?[:=-]?\s*[^,.;\n।]+/gi, '')
+    .replace(/,?\s*[^,.;\n।]+?\s+(?:ke\s+paas|ke\s+samne|ke\s+peeche|के\s+पास|के\s+सामने|के\s+पीछे|அருகில்)/gi, '')
     .replace(/,?\s*(?:pincode|pin\s*code|pin|पिनकोड|பின்கோடு)\s*[:=-]?\s*\d{4,7}/gi, '')
     .replace(/,?\s*\b\d{5,6}\b\s*[.\s।]*$/g, '')
     .replace(/^[,\s.:-]+|[,\s.:-]+$/g, '')
@@ -756,6 +766,35 @@ export class NdrAgent {
 
     // 8. ADDRESS UPDATE FLOW (either ADDRESS_ISSUE, draft in progress, or address keywords/pincode present)
     const parsedAddr = parseAddressDetails(text);
+    const awaitingLandmark = Boolean(conv.draft_address.line1 && !conv.draft_address.landmark);
+    const looksLikeFullStreetAddress =
+      /\b(?:flat|house|plot|room|h\.?\s*no\.?|door|building|bldg|sector|gali|street|road|lane|block)\s*[-#:]?\s*\d+/i.test(
+        text,
+      );
+
+    // If we already have line1 and specifically asked for a landmark, accept plain replies like
+    // "VIT College", "Shanti Apartments", "HDFC ATM", "City Mall", or "SBI" without requiring "near/landmark" keywords.
+    if (awaitingLandmark && !parsedAddr.landmark && !looksLikeFullStreetAddress) {
+      const strippedLandmark = text
+        .replace(/,?\s*(?:pincode|pin\s*code|pin|पिनकोड|பின்கோடு)\s*[:=-]?\s*\d{4,7}/gi, '')
+        .replace(/,?\s*\b\d{5,6}\b\s*[.\s।]*$/g, '')
+        .replace(/^(?:it'?s|its|landmark\s*(?:is|:|-)?|near|opposite|opp\.?|behind|beside|next\s+to|in\s+front\s+of|hai)\s+/i, '')
+        .replace(/\s+(?:hai|he|hain|है|ஆகும்)[!.।, ]*$/i, '')
+        .replace(/^[,\s.:-]+|[,\s.:-]+$/g, '')
+        .trim();
+
+      const isJustPincodeReply = /^\s*(?:sorry[, ]*)?(?:pincode|pin|it'?s)?\s*[:=-]?\s*\d{4,7}\s*(?:hai|he)?[!.। ]*$/i.test(text);
+      const isSkipOrGreeting = /^(?:hi|hello|hey|ok|okay|haan|yes|no|nahi|sorry|thanks|thank\s+you|\?+)[!.। ]*$/i.test(
+        strippedLandmark,
+      );
+
+      if (!isJustPincodeReply && !isSkipOrGreeting && strippedLandmark.length >= 2) {
+        parsedAddr.landmark = strippedLandmark;
+        // Don't overwrite the saved street address with a landmark-only follow-up
+        parsedAddr.line1 = undefined;
+      }
+    }
+
     const hasAddressSignal =
       conv.reason_code === 'ADDRESS_ISSUE' ||
       Boolean(conv.draft_address.line1) ||

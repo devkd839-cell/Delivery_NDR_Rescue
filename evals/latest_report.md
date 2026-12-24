@@ -1,6 +1,6 @@
 # Dellivery NDR Rescue — 300-Conversation Eval Report
 
-**Generated:** 2026-12-22T10:15:00.268Z
+**Generated:** 2026-12-24T05:49:17.498Z
 **Dataset:** `data/pilot_pack/sample_conversations.jsonl` (300 conversations)
 
 ## Headline Metrics
