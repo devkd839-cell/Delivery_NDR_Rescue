@@ -46,7 +46,7 @@ export const config = {
   openAiApiKey: process.env.OPENAI_API_KEY || '',
   openAiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
   whatsappUtilityCostInr: num(process.env.WHATSAPP_UTILITY_MSG_COST_INR, 0.35),
   whatsappReplyCostInr: num(process.env.WHATSAPP_SESSION_REPLY_COST_INR, 0.05),
   llmEstCallCostInr: num(process.env.LLM_EST_CALL_COST_INR, 0.12),

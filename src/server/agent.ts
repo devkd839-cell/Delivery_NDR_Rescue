@@ -378,7 +378,99 @@ export class NdrAgent {
   constructor(
     private readonly store: AppStore,
     private readonly tmsClient: TmsClient,
+    private readonly llmFetchImpl?: typeof fetch,
   ) {}
+
+  private async advanceAddressDraft(
+    conv: ConversationState,
+    parsedAddr: ParsedAddress,
+    pushReply: (raw: string, tag?: string) => void,
+    confirmTag = 'confirm_address',
+  ): Promise<void> {
+    if (parsedAddr.line1) conv.draft_address.line1 = parsedAddr.line1;
+    if (parsedAddr.landmark) conv.draft_address.landmark = parsedAddr.landmark;
+
+    if (parsedAddr.pincode) {
+      const pinCheck: PincodeInfo = await this.tmsClient.checkPincode(
+        parsedAddr.pincode,
+        conv.tms_api_key || undefined,
+        conv.awb,
+        conv.id,
+      );
+      this.store.addTimelineEvent({
+        awb: conv.awb,
+        conversation_id: conv.id,
+        event_type: 'pincode_checked',
+        actor: 'tms',
+        summary: pinCheck.serviceable
+          ? `Pincode ${parsedAddr.pincode} verified serviceable (${pinCheck.city || 'OK'}).`
+          : `Pincode ${parsedAddr.pincode} rejected: ${pinCheck.reason || 'invalid/unserviceable'}.`,
+        metadata: { ...pinCheck },
+      });
+
+      if (!pinCheck.serviceable) {
+        const rejectMsg =
+          conv.language === 'hi'
+            ? `पिनकोड "${parsedAddr.pincode}" मान्य या सेवा योग्य नहीं है। कृपया सही 6 अंकों का पिनकोड भेजें।`
+            : conv.language === 'hinglish'
+              ? `Pincode "${parsedAddr.pincode}" valid/serviceable nahi hai. Please sahi 6-digit pincode share karein.`
+              : conv.language === 'ta'
+                ? `பின்கோடு "${parsedAddr.pincode}" தவறானது அல்லது சேவைக்கு இல்லை. தயவுசெய்து சரியான 6 இலக்க பின்கோடை அனுப்பவும்.`
+                : `Sorry, pincode "${parsedAddr.pincode}" is invalid or not serviceable (${pinCheck.reason || 'must be a serviceable 6-digit pincode'}). Please share the correct 6-digit pincode.`;
+        pushReply(rejectMsg, 'pincode_rejected');
+        return;
+      }
+      conv.draft_address.pincode = pinCheck.pincode;
+    }
+
+    if (!conv.draft_address.line1) {
+      const ask =
+        conv.language === 'hi'
+          ? 'कृपया अपना पूरा मकान नंबर और गली/अपार्टमेंट का नाम भी भेज दें।'
+          : conv.language === 'hinglish'
+            ? 'Please apna complete house number aur building/street name bhi share karein.'
+            : conv.language === 'ta'
+              ? 'தயவுசெய்து முழுமையான வீட்டு எண் மற்றும் தெருப் பெயரை அனுப்பவும்.'
+              : 'Please share your house/flat number and street name as well.';
+      pushReply(ask, 'ask_line1');
+      return;
+    }
+    if (!conv.draft_address.landmark) {
+      const ask =
+        conv.language === 'hi'
+          ? 'कृपया पास का कोई लैंडमार्क (जैसे ATM, मंदिर, स्कूल) बता दें।'
+          : conv.language === 'hinglish'
+            ? 'Please koi nearby landmark (jaise ATM, temple, school) bhi bata dein.'
+            : conv.language === 'ta'
+              ? 'தயவுசெய்து அருகிலுள்ள அடையாளத்தையும் (landmark) அனுப்பவும்.'
+              : 'Could you also share a nearby landmark (like an ATM, temple, or school)?';
+      pushReply(ask, 'ask_landmark');
+      return;
+    }
+    if (!conv.draft_address.pincode) {
+      const ask =
+        conv.language === 'hi'
+          ? 'कृपया अपना 6 अंकों का पिनकोड भी भेज दें।'
+          : conv.language === 'hinglish'
+            ? 'Please apna 6-digit pincode bhi share karein.'
+            : conv.language === 'ta'
+              ? 'தயவுசெய்து உங்கள் 6 இலக்க பின்கோடையும் அனுப்பவும்.'
+              : 'Please share the 6-digit pincode for this address as well.';
+      pushReply(ask, 'ask_pincode');
+      return;
+    }
+
+    const city = lookupLocalPincode(conv.draft_address.pincode).city || conv.ndr_payload.address.city;
+    conv.pending_outcome = {
+      action: 'address_update',
+      line1: conv.draft_address.line1,
+      landmark: conv.draft_address.landmark,
+      pincode: conv.draft_address.pincode,
+      city,
+    };
+    conv.status = 'awaiting_confirmation';
+    pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), confirmTag);
+  }
 
   startConversation(params: {
     ndr: NdrEvent;
@@ -818,94 +910,7 @@ export class NdrAgent {
       /(?:flat|house|plot|sector|nagar|colony|apartment|address|landmark|pincode|पता|முகவரி|पिनकोड|பின்கோடு)/i.test(text);
 
     if (hasAddressSignal && (parsedAddr.line1 || parsedAddr.landmark || parsedAddr.pincode)) {
-      if (parsedAddr.line1) conv.draft_address.line1 = parsedAddr.line1;
-      if (parsedAddr.landmark) conv.draft_address.landmark = parsedAddr.landmark;
-
-      if (parsedAddr.pincode) {
-        const pinCheck: PincodeInfo = await this.tmsClient.checkPincode(
-          parsedAddr.pincode,
-          conv.tms_api_key || undefined,
-          conv.awb,
-          conv.id,
-        );
-        this.store.addTimelineEvent({
-          awb: conv.awb,
-          conversation_id: conv.id,
-          event_type: 'pincode_checked',
-          actor: 'tms',
-          summary: pinCheck.serviceable
-            ? `Pincode ${parsedAddr.pincode} verified serviceable (${pinCheck.city || 'OK'}).`
-            : `Pincode ${parsedAddr.pincode} rejected: ${pinCheck.reason || 'invalid/unserviceable'}.`,
-          metadata: { ...pinCheck },
-        });
-
-        if (!pinCheck.serviceable) {
-          const rejectMsg =
-            conv.language === 'hi'
-              ? `पिनकोड "${parsedAddr.pincode}" मान्य या सेवा योग्य नहीं है। कृपया सही 6 अंकों का पिनकोड भेजें।`
-              : conv.language === 'hinglish'
-                ? `Pincode "${parsedAddr.pincode}" valid/serviceable nahi hai. Please sahi 6-digit pincode share karein.`
-                : conv.language === 'ta'
-                  ? `பின்கோடு "${parsedAddr.pincode}" தவறானது அல்லது சேவைக்கு இல்லை. தயவுசெய்து சரியான 6 இலக்க பின்கோடை அனுப்பவும்.`
-                  : `Sorry, pincode "${parsedAddr.pincode}" is invalid or not serviceable (${pinCheck.reason || 'must be a serviceable 6-digit pincode'}). Please share the correct 6-digit pincode.`;
-          pushReply(rejectMsg, 'pincode_rejected');
-          this.store.upsertConversation(conv);
-          return { conversation: conv, replies };
-        }
-        conv.draft_address.pincode = pinCheck.pincode;
-      }
-
-      // Check completeness
-      if (!conv.draft_address.line1) {
-        const ask =
-          conv.language === 'hi'
-            ? 'कृपया अपना पूरा मकान नंबर और गली/अपार्टमेंट का नाम भी भेज दें।'
-            : conv.language === 'hinglish'
-              ? 'Please apna complete house number aur building/street name bhi share karein.'
-              : conv.language === 'ta'
-                ? 'தயவுசெய்து முழுமையான வீட்டு எண் மற்றும் தெருப் பெயரை அனுப்பவும்.'
-                : 'Please share your house/flat number and street name as well.';
-        pushReply(ask, 'ask_line1');
-        this.store.upsertConversation(conv);
-        return { conversation: conv, replies };
-      }
-      if (!conv.draft_address.landmark) {
-        const ask =
-          conv.language === 'hi'
-            ? 'कृपया पास का कोई लैंडमार्क (जैसे ATM, मंदिर, स्कूल) बता दें।'
-            : conv.language === 'hinglish'
-              ? 'Please koi nearby landmark (jaise ATM, temple, school) bhi bata dein.'
-              : conv.language === 'ta'
-                ? 'தயவுசெய்து அருகிலுள்ள அடையாளத்தையும் (landmark) அனுப்பவும்.'
-                : 'Could you also share a nearby landmark (like an ATM, temple, or school)?';
-        pushReply(ask, 'ask_landmark');
-        this.store.upsertConversation(conv);
-        return { conversation: conv, replies };
-      }
-      if (!conv.draft_address.pincode) {
-        const ask =
-          conv.language === 'hi'
-            ? 'कृपया अपना 6 अंकों का पिनकोड भी भेज दें।'
-            : conv.language === 'hinglish'
-              ? 'Please apna 6-digit pincode bhi share karein.'
-              : conv.language === 'ta'
-                ? 'தயவுசெய்து உங்கள் 6 இலக்க பின்கோடையும் அனுப்பவும்.'
-                : 'Please share the 6-digit pincode for this address as well.';
-        pushReply(ask, 'ask_pincode');
-        this.store.upsertConversation(conv);
-        return { conversation: conv, replies };
-      }
-
-      const city = lookupLocalPincode(conv.draft_address.pincode).city || conv.ndr_payload.address.city;
-      conv.pending_outcome = {
-        action: 'address_update',
-        line1: conv.draft_address.line1,
-        landmark: conv.draft_address.landmark,
-        pincode: conv.draft_address.pincode,
-        city,
-      };
-      conv.status = 'awaiting_confirmation';
-      pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), 'confirm_address');
+      await this.advanceAddressDraft(conv, parsedAddr, pushReply, 'confirm_address');
       this.store.upsertConversation(conv);
       return { conversation: conv, replies };
     }
@@ -981,36 +986,149 @@ export class NdrAgent {
       language: conv.language,
       ndr: conv.ndr_payload,
       store: this.store,
+      fetchImpl: this.llmFetchImpl,
     });
 
     if (llmResult) {
       conv.llm_calls += 1;
-      if (llmResult.intent === 'reattempt' && llmResult.day_offset !== undefined && llmResult.slot) {
-        const validated = resolveDeliveryDate(llmResult.day_offset);
-        conv.pending_outcome = {
-          action: 'reattempt',
-          day_offset: validated.dayOffset,
-          date: validated.date,
-          slot: llmResult.slot,
-        };
-        conv.status = 'awaiting_confirmation';
-        pushReply(
-          buildConfirmationPrompt(conv.pending_outcome, conv.language, validated.adjustedFromSunday),
-          'confirm_reattempt_llm',
-        );
+      if (llmResult.intent === 'reattempt') {
+        const validSlot =
+          llmResult.slot === 'morning' || llmResult.slot === 'afternoon' || llmResult.slot === 'evening'
+            ? llmResult.slot
+            : undefined;
+        if (llmResult.day_offset !== undefined && validSlot) {
+          const validated = resolveDeliveryDate(llmResult.day_offset);
+          conv.draft_slot.day_offset = validated.dayOffset;
+          conv.draft_slot.date = validated.date;
+          conv.draft_slot.slot = validSlot;
+          conv.pending_outcome = {
+            action: 'reattempt',
+            day_offset: validated.dayOffset,
+            date: validated.date,
+            slot: validSlot,
+          };
+          conv.status = 'awaiting_confirmation';
+          pushReply(
+            buildConfirmationPrompt(conv.pending_outcome, conv.language, validated.adjustedFromSunday),
+            'confirm_reattempt_llm',
+          );
+        } else if (llmResult.day_offset !== undefined) {
+          const validated = resolveDeliveryDate(llmResult.day_offset);
+          conv.draft_slot.day_offset = validated.dayOffset;
+          conv.draft_slot.date = validated.date;
+          if (conv.draft_slot.slot) {
+            conv.pending_outcome = {
+              action: 'reattempt',
+              day_offset: validated.dayOffset,
+              date: validated.date,
+              slot: conv.draft_slot.slot,
+            };
+            conv.status = 'awaiting_confirmation';
+            pushReply(
+              buildConfirmationPrompt(conv.pending_outcome, conv.language, validated.adjustedFromSunday),
+              'confirm_reattempt_llm',
+            );
+          } else {
+            const askSlot =
+              conv.language === 'hi'
+                ? `ठीक है (${validated.date})। कृपया समय चुनें: सुबह, दोपहर, या शाम?`
+                : conv.language === 'hinglish'
+                  ? `Theek hai (${validated.date}). Kaunsa slot convenient hoga: subah, dopahar, ya shaam?`
+                  : conv.language === 'ta'
+                    ? `சரி (${validated.date}). எந்த நேரம் வசதி: காலை, மதியம், அல்லது மாலை?`
+                    : `Got it (${validated.date}). Which slot works best: morning, afternoon, or evening?`;
+            pushReply(askSlot, 'ask_slot_llm');
+          }
+        } else if (validSlot) {
+          conv.draft_slot.slot = validSlot;
+          if (conv.draft_slot.date !== undefined) {
+            conv.pending_outcome = {
+              action: 'reattempt',
+              day_offset: conv.draft_slot.day_offset ?? 1,
+              date: conv.draft_slot.date,
+              slot: validSlot,
+            };
+            conv.status = 'awaiting_confirmation';
+            pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), 'confirm_reattempt_llm');
+          } else {
+            const askDay =
+              conv.language === 'hi'
+                ? `ठीक है (${formatSlot(validSlot, conv.language)})। कौन-सा दिन ठीक रहेगा: आज, कल या परसों?`
+                : conv.language === 'hinglish'
+                  ? `Theek hai (${formatSlot(validSlot, conv.language)}). Kaunsa din: aaj, kal ya parso?`
+                  : conv.language === 'ta'
+                    ? `சரி (${formatSlot(validSlot, conv.language)}). எந்த நாள்: இன்று, நாளை அல்லது நாளை மறுநாள்?`
+                    : `Got it (${formatSlot(validSlot, conv.language)}). Which day works: today, tomorrow, or day after tomorrow?`;
+            pushReply(askDay, 'ask_day_llm');
+          }
+        } else if (llmResult.reply) {
+          pushReply(llmResult.reply, 'llm_reattempt_clarify');
+        }
+      } else if (llmResult.intent === 'address_update') {
+        if (!brandCfg.allowed_actions.includes('address_update')) {
+          const msg =
+            conv.language === 'en'
+              ? `Address updates aren't enabled for ${conv.brand} right now. Would you like a re-attempt slot instead?`
+              : `${conv.brand} ke liye abhi address update enabled nahi hai. Kya hum re-attempt slot fix kar dein?`;
+          pushReply(msg, 'action_disabled');
+        } else {
+          await this.advanceAddressDraft(
+            conv,
+            {
+              line1: llmResult.line1 ?? parsedAddr.line1,
+              landmark: llmResult.landmark ?? parsedAddr.landmark,
+              pincode: llmResult.pincode ?? parsedAddr.pincode,
+            },
+            pushReply,
+            'confirm_address_llm',
+          );
+        }
       } else if (llmResult.intent === 'prepaid') {
-        conv.pending_outcome = { action: 'prepaid' };
-        conv.status = 'awaiting_confirmation';
-        pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), 'confirm_prepaid_llm');
+        if (!brandCfg.allowed_actions.includes('prepaid')) {
+          const msg =
+            conv.language === 'en'
+              ? `Prepaid switch isn't enabled for ${conv.brand} right now. Would you like a re-attempt slot instead?`
+              : `${conv.brand} ke liye abhi prepaid switch enabled nahi hai. Kya hum re-attempt slot fix kar dein?`;
+          pushReply(msg, 'action_disabled');
+        } else {
+          conv.pending_outcome = { action: 'prepaid' };
+          conv.status = 'awaiting_confirmation';
+          pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), 'confirm_prepaid_llm');
+        }
       } else if (llmResult.intent === 'rto') {
         conv.pending_outcome = { action: 'rto' };
         conv.status = 'awaiting_confirmation';
         pushReply(buildConfirmationPrompt(conv.pending_outcome, conv.language), 'confirm_rto_llm');
+      } else if (llmResult.intent === 'no_promise') {
+        conv.outcome_action = 'no_promise';
+        pushReply(noPromiseSafeReply(conv.language), 'no_promise');
+        this.store.addTimelineEvent({
+          awb: conv.awb,
+          conversation_id: conv.id,
+          event_type: 'policy_no_promise',
+          actor: 'agent',
+          summary: 'Customer asked for discount/refund (detected via LLM fallback); refused politely per brand policy.',
+          metadata: { provider: llmResult.provider },
+        });
+      } else if (llmResult.intent === 'redirect') {
+        conv.outcome_action = 'redirect';
+        const fallbackRedirect =
+          conv.language === 'hi'
+            ? `मैं केवल आपके ${conv.brand} ऑर्डर (${conv.awb}) की डिलीवरी में मदद कर सकता हूँ। कृपया बताएं—आप किस दिन/समय पर डिलीवरी चाहते हैं?`
+            : conv.language === 'hinglish'
+              ? `Main sirf aapke ${conv.brand} order (${conv.awb}) ki delivery mein help kar sakta hoon. Please batayein—delivery kab reschedule karni hai?`
+              : conv.language === 'ta'
+                ? `உங்கள் ${conv.brand} ஆர்டர் (${conv.awb}) டெலிவரி குறித்து மட்டுமே உதவ முடியும். எந்த நாள் மற்றும் நேரத்தில் டெலிவரி வேண்டும்?`
+                : `I can only help with your ${conv.brand} delivery (${conv.awb}). Would you like to pick a new delivery slot, update the address, or switch to prepaid?`;
+        pushReply(llmResult.reply || fallbackRedirect, 'redirect');
       } else if (llmResult.reply) {
         pushReply(llmResult.reply, `llm_${llmResult.intent}`);
       }
-      this.store.upsertConversation(conv);
-      return { conversation: conv, replies };
+
+      if (replies.length > 0) {
+        this.store.upsertConversation(conv);
+        return { conversation: conv, replies };
+      }
     }
 
     // 11. Graceful clarification prompt

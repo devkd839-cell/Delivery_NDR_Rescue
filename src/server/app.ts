@@ -59,7 +59,14 @@ export function createApp(opts?: {
       service: 'dellivery-ndr-rescue',
       use_mock_tms: useMock,
       eval_hooks_enabled: config.enableEvalHooks,
-      llm_fallback: config.openAiApiKey ? 'openai' : config.geminiApiKey ? 'gemini' : 'disabled (hybrid deterministic)',
+      llm_fallback:
+        config.openAiApiKey && config.geminiApiKey
+          ? 'openai+gemini'
+          : config.openAiApiKey
+            ? 'openai'
+            : config.geminiApiKey
+              ? 'gemini'
+              : 'disabled (hybrid deterministic)',
       uptime_seconds: Math.round(process.uptime()),
     });
   });
