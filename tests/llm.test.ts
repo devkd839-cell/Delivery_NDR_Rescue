@@ -343,6 +343,22 @@ test('NdrAgent enforces brand policy, validates slot, handles address_update, an
       const t6 = await agent.handleCustomerMessage(s6.conversation.id, 'umm...');
       assert.equal(t6.replies.length, 1);
       assert.equal(t6.replies[0].tag, 'clarify');
+
+      // 6. Non-address conversational message in an ADDRESS_ISSUE thread must reach LLM, not become line1
+      const s7 = agent.startConversation({
+        ndr: makeNdr({ awb: 'DLVLLM7', ndr_id: 'N7', reason_code: 'ADDRESS_ISSUE' }),
+      });
+      nextJson = {
+        intent: 'clarify',
+        reply: 'No problem! Let me know which day and slot works once you are back.',
+      };
+      const t7 = await agent.handleCustomerMessage(
+        s7.conversation.id,
+        "call me 9876543210, I'm out of station till day after",
+      );
+      assert.equal(t7.conversation.draft_address.line1, undefined);
+      assert.equal(t7.conversation.llm_calls, 1);
+      assert.equal(t7.replies[0].tag, 'llm_clarify');
     });
   } finally {
     store.close();

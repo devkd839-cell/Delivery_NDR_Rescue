@@ -242,8 +242,18 @@ function parseAddressDetails(text: string): ParsedAddress {
     .replace(/^[,\s.:-]+|[,\s.:-]+$/g, '')
     .trim();
 
-  // Only accept line1 if it looks like an actual street/house fragment (not just "Sorry, 411021 hai")
-  if (cleaned.length >= 6 && !/^(?:sorry|மன்னிக்கவும்|माफ़)/i.test(cleaned)) {
+  // Only accept line1 if it looks like an actual street/house fragment (not arbitrary chat like "call me ..., I'm out of station")
+  const hasLine1Cue =
+    Boolean(result.landmark) ||
+    Boolean(result.pincode) ||
+    /\b(?:flat|house|plot|apt|app?artment|door|room|h\.?\s*no\.?|bldg|building|sector|block|phase|lane|street|st\.?|road|rd\.?|marg|gali|cross|main|nagar|colony|enclave|vihar|extension|extn|park|residency|towers?|layout|address|galli|floor)\b/i.test(
+      cleaned,
+    ) ||
+    /\b[A-Z]-?\d{1,4}\b/.test(cleaned) ||
+    /\b\d{1,4}\/\d{1,4}\b/.test(cleaned) ||
+    /(?:मकान|पता|गली|नगर|कॉलोनी|ரோடு|தெரு|நகர்|முகவரி|வீட்டு)/.test(cleaned);
+
+  if (hasLine1Cue && cleaned.length >= 6 && !/^(?:sorry|மன்னிக்கவும்|माफ़)/i.test(cleaned)) {
     result.line1 = cleaned;
   }
 
