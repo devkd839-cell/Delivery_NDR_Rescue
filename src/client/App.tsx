@@ -7,7 +7,7 @@ import { OpsMetricsBar } from './components/OpsMetricsBar';
 import { ShipmentTimeline } from './components/ShipmentTimeline';
 import type { ChatMessage, Conversation, OpsMetrics, TimelineEvent, VoiceCallRecord } from './types';
 
-const OPERATORS = ['Fatima', 'Rohan', 'Meera', 'Arjun'];
+const OPERATORS = ['Fatima', 'Ritu', 'Karan'];
 
 function timeOfDayLabel(date: Date = new Date()): string {
   const hr = date.getHours();
@@ -31,7 +31,8 @@ export default function App() {
   const [operatorName, setOperatorName] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('dellivery_ops_name') || OPERATORS[0];
-      return saved.split(' (')[0];
+      const normalized = saved.split(' (')[0];
+      return OPERATORS.includes(normalized) ? normalized : OPERATORS[0];
     } catch {
       return OPERATORS[0];
     }
