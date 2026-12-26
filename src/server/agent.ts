@@ -134,17 +134,29 @@ export function buildReminderMessage(conv: ConversationState): string {
 
 function isConfirmationYes(text: string): boolean {
   const clean = text.trim().toLowerCase();
-  if (/^(?:yes|yeah|yep|yup|correct|confirm|confirmed|ok|okay|sure|haan|han|ha|sahi|theek|thik|haan\s+sahi\s+hai|sahi\s+hai|done|go\s+ahead|proceed|bilkul)[!.।, ]*$/i.test(clean)) {
+  if (
+    /^(?:yes|yeah|yep|yup|correct|confirm|confirmed|ok|okay|sure|haan|han|ha|sahi|theek|thik|haan\s+ji|han\s+ji|haan\s+sahi\s+hai|ha\s+sahi\s+h(?:ai)?|sahi\s+hai|sahi\s+h|theek\s+hai|thik\s+hai|bilkul\s+sahi|done|go\s+ahead|proceed|bilkul|yes\s+please|ok\s+please|okay\s+please|yes\s+confirm|yes\s+go\s+ahead|sure\s+please|correct\s+hai|sahi\s+hai\s+bhaiya)[!.।, ]*$/i.test(
+      clean,
+    )
+  ) {
     return true;
   }
-  if (/^(?:हाँ|हां|जी|सही|ठीक|हाँ,?\s*सही\s*है|पुष्टि)/i.test(clean)) return true;
-  if (/^(?:ஆம்|சரி|ஆம்,?\s*சரி)/i.test(clean)) return true;
-  return /\b(?:yes,?\s*correct|haan\s+sahi\s+hai|correct,?\s*please|confirm\s+it)\b/i.test(clean);
+  if (/^(?:हाँ|हां|जी|जी\s*हाँ|सही|ठीक|ठीक\s*है|हाँ,?\s*सही\s*है|पुष्टि)/i.test(clean)) return true;
+  if (/^(?:ஆம்|சரி|ஆம்,?\s*சரி|உறுதி)/i.test(clean)) return true;
+  return /\b(?:yes,?\s*(?:correct|please|confirm|go\s+ahead)|haan\s+sahi\s+hai|theek\s+hai\s+kar\s+do|correct,?\s*please|confirm\s+(?:it|kar\s+do))\b/i.test(
+    clean,
+  );
 }
 
 function isConfirmationNo(text: string): boolean {
   const clean = text.trim().toLowerCase();
-  if (/^(?:no|nope|wrong|change|edit|nahi|nhi|galat|nahin)[!.।, ]*$/i.test(clean)) return true;
+  if (
+    /^(?:no|nope|wrong|change|edit|nahi|nhi|galat|nahin|no\s+thanks|no\s+wait|nahi\s+galat\s+hai|galat\s+hai|change\s+karo)[!.।, ]*$/i.test(
+      clean,
+    )
+  ) {
+    return true;
+  }
   if (/^(?:नहीं|गलत|बदलें)/i.test(clean)) return true;
   if (/^(?:இல்லை|தவறு|மாற்று)/.test(clean)) return true;
   return false;
@@ -406,6 +418,7 @@ export class NdrAgent {
         conv.tms_api_key || undefined,
         conv.awb,
         conv.id,
+        conv.tms_base_url || undefined,
       );
       this.store.addTimelineEvent({
         awb: conv.awb,
@@ -485,6 +498,7 @@ export class NdrAgent {
   startConversation(params: {
     ndr: NdrEvent;
     tmsApiKey?: string;
+    tmsBaseUrl?: string;
     conversationId?: string;
   }): AgentTurnResult {
     const { ndr } = params;
@@ -514,6 +528,7 @@ export class NdrAgent {
       reminder_count: 0,
       opt_out: alreadyOptedOut,
       tms_api_key: params.tmsApiKey || null,
+      tms_base_url: params.tmsBaseUrl || null,
       tms_write_status: 'none',
       tms_payment_link: null,
       last_idempotency_key: null,
@@ -681,7 +696,11 @@ export class NdrAgent {
         const res = await this.tmsClient.recordOptOut(
           conv.awb,
           hashPhoneRef(conv.ndr_payload.customer.phone),
-          { apiKey: conv.tms_api_key || undefined, conversationId: conv.id },
+          {
+            apiKey: conv.tms_api_key || undefined,
+            baseUrl: conv.tms_base_url || undefined,
+            conversationId: conv.id,
+          },
         );
         conv.tms_write_status = 'synced';
         conv.last_idempotency_key = res.idempotency_key;
@@ -775,7 +794,11 @@ export class NdrAgent {
                 slot: outcome.slot || 'evening',
                 reason: 'Customer confirmed slot via WhatsApp',
               },
-              { apiKey: conv.tms_api_key || undefined, conversationId: conv.id },
+              {
+                apiKey: conv.tms_api_key || undefined,
+                baseUrl: conv.tms_base_url || undefined,
+                conversationId: conv.id,
+              },
             );
             conv.status = 'resolved_rescued';
           } else if (outcome.action === 'address_update') {
@@ -787,7 +810,11 @@ export class NdrAgent {
                 pincode: outcome.pincode!,
                 city: outcome.city || conv.ndr_payload.address.city,
               },
-              { apiKey: conv.tms_api_key || undefined, conversationId: conv.id },
+              {
+                apiKey: conv.tms_api_key || undefined,
+                baseUrl: conv.tms_base_url || undefined,
+                conversationId: conv.id,
+              },
             );
             conv.ndr_payload.address = {
               line1: outcome.line1!,
@@ -799,6 +826,7 @@ export class NdrAgent {
           } else if (outcome.action === 'prepaid') {
             writeRes = await this.tmsClient.switchToPrepaid(conv.awb, conv.ndr_payload.cod_amount, {
               apiKey: conv.tms_api_key || undefined,
+              baseUrl: conv.tms_base_url || undefined,
               conversationId: conv.id,
             });
             conv.tms_payment_link = writeRes.payment_link || null;
@@ -808,7 +836,11 @@ export class NdrAgent {
             writeRes = await this.tmsClient.confirmRto(
               conv.awb,
               'Customer confirmed cancellation / RTO via WhatsApp',
-              { apiKey: conv.tms_api_key || undefined, conversationId: conv.id },
+              {
+                apiKey: conv.tms_api_key || undefined,
+                baseUrl: conv.tms_base_url || undefined,
+                conversationId: conv.id,
+              },
             );
             conv.status = 'resolved_rto';
           }

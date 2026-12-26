@@ -233,3 +233,93 @@ test('Confirmed address update refreshes displayed city/pincode and strips "chan
     server.close();
   }
 });
+
+test('Eval hooks route external grader AWBs to EVAL_TMS_BASE_URL and write back idempotently with grader key', async () => {
+  const { config } = await import('../src/server/config.js');
+  const { createMockTmsRouter } = await import('../src/server/mockTms.js');
+  const express = (await import('express')).default;
+
+  // Spin up a separate mock simulating the hosted TMS sandbox with its own unique AWB
+  const hostedNdr = {
+    ndr_id: 'HOSTED_NDR_1',
+    awb: 'GRADER_AWB_999',
+    brand: 'boAt',
+    reason_code: 'CUSTOMER_NOT_REACHABLE' as const,
+    courier_remark: 'Not answered',
+    attempt_no: 2,
+    attempted_at: new Date().toISOString(),
+    payment_mode: 'COD' as const,
+    cod_amount: 799,
+    customer: { name: 'Arjun', phone: '9876543210', preferred_language: 'en' as const },
+    address: { line1: '12 MG Road', city: 'Bengaluru', pincode: '560038' },
+    items: [{ sku: 'SKU-1', name: 'Watch', qty: 1 }],
+  };
+  const hostedApp = express();
+  hostedApp.use(express.json());
+  const hostedMock = createMockTmsRouter({
+    errorRate500: 0,
+    dropWriteResponseRate: 0,
+    rateLimitPerMin: 100,
+    ndrs: [hostedNdr],
+  });
+  hostedApp.use('/v1', hostedMock.router);
+  const hostedServer = http.createServer(hostedApp);
+  await new Promise<void>((resolve) => hostedServer.listen(0, '127.0.0.1', () => resolve()));
+  const hostedPort = (hostedServer.address() as { port: number }).port;
+  const hostedBase = `http://127.0.0.1:${hostedPort}`;
+
+  // Spin up our app with an empty local mock TMS
+  const ctx = createApp({
+    dbPath: ':memory:',
+    useMockTms: true,
+    mockErrorRate500: 0,
+    mockDropWriteRate: 0,
+  });
+  ctx.mockTmsState!.ndrs = [];
+  const appServer = http.createServer(ctx.app);
+  await new Promise<void>((resolve) => appServer.listen(0, '127.0.0.1', () => resolve()));
+  const appPort = (appServer.address() as { port: number }).port;
+  const appBase = `http://127.0.0.1:${appPort}`;
+
+  const { TmsClient } = await import('../src/server/tmsClient.js');
+  const { NdrAgent } = await import('../src/server/agent.js');
+  const localTms = new TmsClient({ baseUrl: appBase, apiKey: 'demo-tenant-key', store: ctx.store, rateLimitPerMin: 100 });
+  Object.assign(ctx.tmsClient, localTms);
+  Object.assign(ctx.agent, new NdrAgent(ctx.store, localTms));
+
+  const prevEvalUrl = config.evalTmsBaseUrl;
+  config.evalTmsBaseUrl = hostedBase;
+
+  try {
+    const startRes = await fetch(`${appBase}/api/eval/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ awb: 'GRADER_AWB_999', tms_api_key: 'grader-secret-key' }),
+    });
+    assert.equal(startRes.status, 200);
+    const { conversation_id } = (await startRes.json()) as { conversation_id: string };
+
+    await fetch(`${appBase}/api/eval/conversations/${conversation_id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'kal shaam ko bhej do' }),
+    });
+
+    await fetch(`${appBase}/api/eval/conversations/${conversation_id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'haan ji' }),
+    });
+
+    const recorded = hostedMock.state.shipmentActions.get('GRADER_AWB_999') || [];
+    assert.equal(recorded.length, 1, 'Write-back must land on EVAL_TMS_BASE_URL, not local mock');
+    assert.equal(recorded[0].action, 'reattempt');
+    assert.equal(recorded[0].payload.slot, 'evening');
+    assert.equal((ctx.mockTmsState!.shipmentActions.get('GRADER_AWB_999') || []).length, 0);
+  } finally {
+    config.evalTmsBaseUrl = prevEvalUrl;
+    ctx.store.close();
+    appServer.close();
+    hostedServer.close();
+  }
+});

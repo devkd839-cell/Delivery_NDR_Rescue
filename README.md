@@ -7,7 +7,7 @@ It reaches failed COD deliveries in **English, Hinglish, Hindi (Devanagari), and
 - **Live Deployment:** https://dellivery-ndr-rescue-15zb.onrender.com
 - **Health Check:** https://dellivery-ndr-rescue-15zb.onrender.com/api/health (`"llm_fallback": "gemini"`)
 - **Automated Eval Report:** `300/300 (100%)` outcome accuracy · `₹0.75` cost per rescued shipment (finance ceiling: `₹10.00`)
-- **Unit & Integration Tests:** `18/18` passing (`node:test`)
+- **Unit & Integration Tests:** `20/20` passing (`node:test`)
 
 ---
 
@@ -127,7 +127,7 @@ Open `http://localhost:3000`.
 ### Scripts
 ```bash
 npm run typecheck   # Type-check client + server
-npm test            # 18 unit & integration tests (agent, llm, safety, tmsClient)
+npm test            # 20 unit & integration tests (agent, llm, safety, tmsClient)
 npm run eval        # 300-conversation benchmark harness -> evals/latest_report.md
 npm run build       # Vite client build + TypeScript server build
 ```
@@ -138,6 +138,7 @@ npm run build       # Vite client build + TypeScript server build
 | `ENABLE_EVAL_HOOKS` | `true` | Enables `/api/eval/*` grading endpoints |
 | `USE_MOCK_TMS` | `true` | Mounts local fault-injecting TMS replica at `/v1/*` (5% 500s, 8% dropped writes) |
 | `TMS_BASE_URL` | `http://localhost:3000` | Switch to hosted TMS sandbox when `USE_MOCK_TMS=false` |
+| `EVAL_TMS_BASE_URL` | `https://d2fx6o52qv8n2b.cloudfront.net` | Automatically routes unknown `/api/eval/conversations` AWBs (from automated graders) to the hosted sandbox even while the Ops Console runs on the local mock |
 | `TMS_RATE_LIMIT_PER_MIN` | `30` | Sliding-window rate limit per API key |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | unset / `gpt-4o-mini` | Primary optional LLM fallback |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | unset / `gemini-3.1-flash-lite` | Secondary (or standalone) optional LLM fallback |

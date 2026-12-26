@@ -24,13 +24,34 @@ export function createEvalHooksRouter(agent: NdrAgent, tmsClient: TmsClient): ex
         return;
       }
 
-      const ndr = await tmsClient.getNdrByAwb(awb, tmsApiKey);
+      let resolvedBaseUrl: string | undefined;
+      let ndr = null;
+      let primaryError: unknown = null;
+
+      // Try configured TMS first (local mock in demo/test mode, or hosted sandbox when USE_MOCK_TMS=false).
+      try {
+        ndr = await tmsClient.getNdrByAwb(awb, tmsApiKey);
+      } catch (err) {
+        primaryError = err;
+      }
+
+      // If running with local mock TMS for the Ops Console UI, also route real grader AWBs to EVAL_TMS_BASE_URL.
+      if (!ndr && config.evalTmsBaseUrl && config.evalTmsBaseUrl !== config.tmsBaseUrl) {
+        ndr = await tmsClient.getNdrByAwb(awb, tmsApiKey, config.evalTmsBaseUrl);
+        if (ndr) {
+          resolvedBaseUrl = config.evalTmsBaseUrl;
+        }
+      }
+
+      if (!ndr && primaryError && !config.evalTmsBaseUrl) {
+        throw primaryError;
+      }
       if (!ndr) {
         res.status(404).json({ error: `NDR not found in TMS for AWB ${awb}` });
         return;
       }
 
-      const result = agent.startConversation({ ndr, tmsApiKey });
+      const result = agent.startConversation({ ndr, tmsApiKey, tmsBaseUrl: resolvedBaseUrl });
       res.status(200).json({
         conversation_id: result.conversation.id,
         messages: result.replies.map((r) => ({ text: r.text })),

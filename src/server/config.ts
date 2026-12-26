@@ -37,6 +37,10 @@ export const config = {
   enableEvalHooks: bool(process.env.ENABLE_EVAL_HOOKS, true),
   useMockTms: bool(process.env.USE_MOCK_TMS, true),
   tmsBaseUrl: (process.env.TMS_BASE_URL || `http://127.0.0.1:${num(process.env.PORT, 3000)}`).replace(/\/+$/, ''),
+  evalTmsBaseUrl: (
+    process.env.EVAL_TMS_BASE_URL ??
+    (bool(process.env.USE_MOCK_TMS, true) ? 'https://d2fx6o52qv8n2b.cloudfront.net' : '')
+  ).replace(/\/+$/, ''),
   tmsApiKey: process.env.TMS_API_KEY || 'demo-tenant-key',
   tmsRateLimitPerMin: num(process.env.TMS_RATE_LIMIT_PER_MIN, 30),
   tmsMaxRetries: num(process.env.TMS_MAX_RETRIES, 4),
