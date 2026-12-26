@@ -142,7 +142,7 @@ npm run build       # Vite client build + TypeScript server build
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | unset / `gpt-4o-mini` | Primary optional LLM fallback |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | unset / `gemini-3.1-flash-lite` | Secondary (or standalone) optional LLM fallback |
 
-> **Note:** During local testing on 2026-12-21, `d1koyi9gmfyw6w.cloudfront.net` returned DNS NXDOMAIN. `TmsClient` uses `TMS_BASE_URL` at runtime and switches seamlessly once reachable.
+> **Note:** The hosted TMS sandbox URL in pilot pack **v1.1** is `https://d2fx6o52qv8n2b.cloudfront.net` (the older `d1koyi9gmfyw6w.cloudfront.net` URL from v1 returned DNS NXDOMAIN). `TmsClient` matches the exact live sandbox contract (`GET /v1/ndr`, `POST /v1/shipments/{awb}/reattempt|address|payment-mode|rto|opt-out`, `GET /v1/pincodes/{pincode}`).
 
 ---
 
