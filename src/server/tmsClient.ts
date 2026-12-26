@@ -196,15 +196,21 @@ export class TmsClient {
    * Fetches all paginated NDR events (50 per page by default).
    * Handles common response shapes defensively (`items`, `data`, `ndrs`, `results`).
    */
-  async listAllNdrs(opts?: { apiKey?: string; pageSize?: number; maxPages?: number }): Promise<NdrEvent[]> {
-    const pageSize = opts?.pageSize ?? 50;
+  async listAllNdrs(opts?: {
+    apiKey?: string;
+    pageSize?: number;
+    maxPages?: number;
+    status?: 'open' | 'closed';
+  }): Promise<NdrEvent[]> {
+    const pageSize = Math.min(50, Math.max(1, opts?.pageSize ?? 50));
     const maxPages = opts?.maxPages ?? 50;
+    const status = opts?.status ?? 'open';
     const results: NdrEvent[] = [];
 
     for (let page = 1; page <= maxPages; page++) {
       const { data } = await this.requestJson<Record<string, unknown>>(
         'GET',
-        `/v1/ndrs?page=${page}&page_size=${pageSize}`,
+        `/v1/ndr?status=${encodeURIComponent(status)}&page=${page}&per_page=${pageSize}`,
         { apiKey: opts?.apiKey },
       );
 
@@ -213,10 +219,13 @@ export class TmsClient {
       results.push(...batch);
 
       const hasMore =
-        Boolean(data.next_page) ||
-        Boolean(data.has_more) ||
-        (typeof data.total === 'number' && results.length < data.total) ||
-        batch.length === pageSize;
+        'next_page' in data
+          ? data.next_page !== null && data.next_page !== undefined
+          : 'has_more' in data
+            ? Boolean(data.has_more)
+            : typeof data.total === 'number'
+              ? results.length < data.total
+              : batch.length === pageSize;
       if (!hasMore) break;
     }
 
@@ -227,7 +236,7 @@ export class TmsClient {
     try {
       const { data } = await this.requestJson<Record<string, unknown>>(
         'GET',
-        `/v1/ndrs/${encodeURIComponent(awb)}`,
+        `/v1/ndr?awb=${encodeURIComponent(awb)}`,
         { apiKey, awb },
       );
       if (data && (data as unknown as NdrEvent).awb) {
@@ -236,8 +245,13 @@ export class TmsClient {
       if (data.ndr && typeof data.ndr === 'object') {
         return data.ndr as NdrEvent;
       }
+      const batch = (data.items || data.data || data.ndrs || data.results) as NdrEvent[] | undefined;
+      if (Array.isArray(batch) && batch.length > 0) {
+        const match = batch.find((n) => n.awb === awb || n.ndr_id === awb);
+        if (match) return match;
+      }
     } catch {
-      // Fallback: search paginated feed if single-item lookup isn't supported
+      // Fallback: search paginated feed if ?awb= filter isn't supported
     }
 
     const all = await this.listAllNdrs({ apiKey, maxPages: 40 });
@@ -402,7 +416,7 @@ export class TmsClient {
       awb,
       'reattempt',
       `/v1/shipments/${encodeURIComponent(awb)}/reattempt`,
-      { awb, date: payload.date, slot: payload.slot, note: payload.reason || 'Customer confirmed via WhatsApp' },
+      { date: payload.date, slot: payload.slot, note: payload.reason || 'Customer confirmed via WhatsApp' },
       opts,
     );
   }
@@ -416,21 +430,21 @@ export class TmsClient {
       awb,
       'address_update',
       `/v1/shipments/${encodeURIComponent(awb)}/address`,
-      { awb, line1: payload.line1, landmark: payload.landmark, pincode: payload.pincode, city: payload.city || '' },
+      { line1: payload.line1, landmark: payload.landmark, city: payload.city || '', pincode: payload.pincode },
       opts,
     );
   }
 
   async switchToPrepaid(
     awb: string,
-    amount: number,
+    _amount: number,
     opts?: { apiKey?: string; conversationId?: string | null },
   ): Promise<TmsWriteResult> {
     return this.executeIdempotentWrite(
       awb,
       'prepaid',
-      `/v1/shipments/${encodeURIComponent(awb)}/prepaid`,
-      { awb, payment_mode: 'PREPAID', amount },
+      `/v1/shipments/${encodeURIComponent(awb)}/payment-mode`,
+      { mode: 'prepaid' },
       opts,
     );
   }
@@ -444,21 +458,21 @@ export class TmsClient {
       awb,
       'rto',
       `/v1/shipments/${encodeURIComponent(awb)}/rto`,
-      { awb, reason },
+      { reason },
       opts,
     );
   }
 
   async recordOptOut(
     awb: string,
-    phoneHash: string,
+    _phoneHash: string,
     opts?: { apiKey?: string; conversationId?: string | null },
   ): Promise<TmsWriteResult> {
     return this.executeIdempotentWrite(
       awb,
       'opt_out',
-      '/v1/opt-outs',
-      { awb, phone_ref: phoneHash, channel: 'whatsapp' },
+      `/v1/shipments/${encodeURIComponent(awb)}/opt-out`,
+      {},
       opts,
     );
   }

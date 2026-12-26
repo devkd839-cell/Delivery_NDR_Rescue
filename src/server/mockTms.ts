@@ -105,30 +105,54 @@ export function createMockTmsRouter(options?: {
     next();
   });
 
-  // Paginated NDR feed (50 per page)
-  router.get('/ndrs', (req, res) => {
+  // Paginated NDR feed (50 per page) matching sandbox: GET /v1/ndr?status=open|closed&page=1&per_page=50 (&awb=)
+  router.get('/ndr', (req, res) => {
+    const awbFilter = req.query.awb ? String(req.query.awb).trim() : '';
+    if (awbFilter) {
+      const found = state.ndrs.find((n) => n.awb === awbFilter || n.ndr_id === awbFilter);
+      if (!found) {
+        res.status(404).json({ error: `NDR not found for AWB ${awbFilter}` });
+        return;
+      }
+      res.json({ items: [found], page: 1, per_page: 1, total: 1, next_page: null });
+      return;
+    }
+
+    const statusFilter = req.query.status ? String(req.query.status).toLowerCase() : 'open';
+    const filtered = state.ndrs.filter((n) => {
+      const hasAction = (state.shipmentActions.get(n.awb) || []).length > 0;
+      return statusFilter === 'closed' ? hasAction : !hasAction;
+    });
+
     const page = Math.max(1, Number(req.query.page) || 1);
-    const pageSize = Math.min(50, Math.max(1, Number(req.query.page_size) || 50));
-    const start = (page - 1) * pageSize;
-    const items = state.ndrs.slice(start, start + pageSize);
-    const hasMore = start + pageSize < state.ndrs.length;
+    const perPage = Math.min(50, Math.max(1, Number(req.query.per_page || req.query.page_size) || 50));
+    const start = (page - 1) * perPage;
+    const items = filtered.slice(start, start + perPage);
+    const hasMore = start + perPage < filtered.length;
     res.json({
       items,
       page,
-      page_size: pageSize,
-      total: state.ndrs.length,
+      per_page: perPage,
+      total: filtered.length,
       has_more: hasMore,
       next_page: hasMore ? page + 1 : null,
     });
   });
 
-  router.get('/ndrs/:awb', (req, res) => {
+  // Shipment status & timeline matching sandbox: GET /v1/shipments/{awb}
+  router.get('/shipments/:awb', (req, res) => {
     const found = state.ndrs.find((n) => n.awb === req.params.awb || n.ndr_id === req.params.awb);
-    if (!found) {
-      res.status(404).json({ error: `NDR not found for AWB ${req.params.awb}` });
+    const timeline = state.shipmentActions.get(req.params.awb) || [];
+    if (!found && timeline.length === 0) {
+      res.status(404).json({ error: `Shipment not found for AWB ${req.params.awb}` });
       return;
     }
-    res.json(found);
+    res.json({
+      awb: req.params.awb,
+      status: timeline.length > 0 ? timeline[timeline.length - 1].action : 'ndr_open',
+      shipment: found || null,
+      timeline,
+    });
   });
 
   router.get('/pincodes/:pincode', (req, res) => {
@@ -201,10 +225,15 @@ export function createMockTmsRouter(options?: {
     }));
   });
 
-  router.post('/shipments/:awb/prepaid', (req, res) => {
-    handleWrite(req, res, 'prepaid', (awb, body) => ({
+  router.post('/shipments/:awb/payment-mode', (req, res) => {
+    const mode = String(req.body?.mode || '').toLowerCase();
+    if (mode !== 'prepaid') {
+      res.status(422).json({ error: 'mode must be "prepaid"' });
+      return;
+    }
+    handleWrite(req, res, 'prepaid', (awb) => ({
       payment_mode: 'PREPAID',
-      payment_link: `https://pay.dellivery.in/upi/${awb}?amt=${body.amount || 0}`,
+      payment_link: `https://pay.dellivery.in/upi/${awb}`,
     }));
   });
 
@@ -212,9 +241,9 @@ export function createMockTmsRouter(options?: {
     handleWrite(req, res, 'rto', () => ({ shipment_status: 'RTO_INITIATED' }));
   });
 
-  router.post('/opt-outs', (req, res) => {
-    const ref = String(req.body?.phone_ref || req.body?.awb || '');
-    if (ref) state.optOuts.add(ref);
+  router.post('/shipments/:awb/opt-out', (req, res) => {
+    const awb = req.params.awb;
+    if (awb) state.optOuts.add(awb);
     handleWrite(req, res, 'opt_out', () => ({ opted_out: true }));
   });
 

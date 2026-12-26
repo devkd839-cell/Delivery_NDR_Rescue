@@ -94,3 +94,49 @@ test('TmsClient paginates NDR feed across multiple pages', async () => {
     server.close();
   }
 });
+
+test('TmsClient uses exact live sandbox endpoint paths, query params, and request bodies', async () => {
+  const seen: Array<{ method: string; url: string; body: unknown; auth: string | null }> = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const headers = new Headers(init?.headers);
+    seen.push({ method: init?.method || 'GET', url, body, auth: headers.get('authorization') });
+    if (url.includes('/v1/ndr')) {
+      return new Response(
+        JSON.stringify({ items: [{ awb: 'DLV123', ndr_id: 'NDR123' }], page: 1, per_page: 50, next_page: null }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  const client = new TmsClient({
+    baseUrl: 'http://sandbox.local',
+    apiKey: 'sbx-key',
+    rateLimitPerMin: 100,
+    fetchImpl,
+  });
+
+  await client.listAllNdrs({ pageSize: 50 });
+  await client.getNdrByAwb('DLV123');
+  await client.scheduleReattempt('DLV123', { date: '2026-12-28', slot: 'morning', reason: 'Confirmed' });
+  await client.updateAddress('DLV123', { line1: 'Flat 1', landmark: 'ATM', city: 'Pune', pincode: '411021' });
+  await client.switchToPrepaid('DLV123', 499);
+  await client.confirmRto('DLV123', 'Not needed');
+  await client.recordOptOut('DLV123', 'ph_hash');
+
+  assert.equal(seen[0].url, 'http://sandbox.local/v1/ndr?status=open&page=1&per_page=50');
+  assert.equal(seen[0].auth, 'Bearer sbx-key');
+  assert.equal(seen[1].url, 'http://sandbox.local/v1/ndr?awb=DLV123');
+  assert.equal(seen[2].url, 'http://sandbox.local/v1/shipments/DLV123/reattempt');
+  assert.deepEqual(seen[2].body, { date: '2026-12-28', slot: 'morning', note: 'Confirmed' });
+  assert.equal(seen[3].url, 'http://sandbox.local/v1/shipments/DLV123/address');
+  assert.deepEqual(seen[3].body, { line1: 'Flat 1', landmark: 'ATM', city: 'Pune', pincode: '411021' });
+  assert.equal(seen[4].url, 'http://sandbox.local/v1/shipments/DLV123/payment-mode');
+  assert.deepEqual(seen[4].body, { mode: 'prepaid' });
+  assert.equal(seen[5].url, 'http://sandbox.local/v1/shipments/DLV123/rto');
+  assert.deepEqual(seen[5].body, { reason: 'Not needed' });
+  assert.equal(seen[6].url, 'http://sandbox.local/v1/shipments/DLV123/opt-out');
+  assert.deepEqual(seen[6].body, {});
+});
